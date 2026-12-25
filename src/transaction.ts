@@ -30,7 +30,7 @@ export type Plan = {
 };
 
 export class NoMatchingDeleteRules extends Error {
-  constructor(readonly notes: string[]) {
+  constructor(readonly warnings: string[]) {
     super('На сервере нет совпадающих правил для удаления.');
   }
 }
@@ -352,7 +352,7 @@ export async function planChange(snapshot: Snapshot, change: Change): Promise<Pl
   if (addsDocker && (!dockerFingerprint || !/^[0-9a-f]{64}$/.test(dockerFingerprint))) {
     throw new Error('Нет проверенного снимка опубликованных портов Docker.');
   }
-  notes.push(...missingRules);
+  warnings.push(...missingRules);
   return { id: newId(), before, after, warnings, notes, fingerprint, dockerFingerprint, connection: [peer, local, port].join(' '), reset };
 }
 

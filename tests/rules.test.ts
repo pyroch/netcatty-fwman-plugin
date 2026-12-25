@@ -373,11 +373,11 @@ test('Многосерверное удаление пропускает отс�
   assert.deepEqual(matched.value.after, [retained]);
   assert.equal(partial.status, 'fulfilled');
   assert.deepEqual(partial.value.after, [retained]);
-  assert.equal(partial.value.notes.length, 1);
-  assert.match(partial.value.notes[0], /нет эквивалента правила.*dport 8443/);
+  assert.equal(partial.value.warnings.length, 1);
+  assert.match(partial.value.warnings[0], /нет эквивалента правила.*dport 8443/);
   assert.equal(missing.status, 'rejected');
   assert.ok(missing.reason instanceof NoMatchingDeleteRules);
-  assert.equal(missing.reason.notes.length, 2);
+  assert.equal(missing.reason.warnings.length, 2);
   assert.equal(ambiguous.status, 'rejected');
   assert.match(String(ambiguous.reason), /Неоднозначное совпадение.*dport 8443/);
 });

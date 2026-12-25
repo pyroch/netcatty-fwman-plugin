@@ -233,7 +233,7 @@ export function Workbench({ context }: { context: PluginContext }) {
       const item = plans[i];
       if (item.status === 'fulfilled') return { host, plan: item.value };
       if (item.reason instanceof NoMatchingDeleteRules) {
-        return { host, result: item.reason.message, notes: item.reason.notes };
+        return { host, result: item.reason.message, warnings: item.reason.warnings };
       }
       return { host, error: errorText(item.reason) };
     }));
