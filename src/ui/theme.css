@@ -181,16 +181,27 @@ td details { max-width: 430px; }
 summary { cursor: pointer; }
 code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .backend-label { display: inline-flex; gap: 5px; align-items: center; margin: 1px 5px 1px 0; }
-.state {
+.status-dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  vertical-align: middle;
+  forced-color-adjust: none;
+}
+.status-dot.active { background: hsl(148 58% 46%); }
+.status-dot.inactive { background: hsl(0 76% 56%); }
+.status-dot.unknown { background: hsl(35 88% 49%); }
+.ssh-error {
   font-size: 11px;
   white-space: nowrap;
   border-radius: 5px;
   padding: 1px 5px;
   color: hsl(var(--foreground));
   background: hsl(var(--muted));
+  border-left: 2px solid hsl(36 69% 46%);
 }
-.state.active { border-left: 2px solid hsl(148 49% 45%); }
-.state.unknown { border-left: 2px solid hsl(36 69% 46%); }
 .overview, .form-grid, .compare-grid {
   display: grid;
   gap: 12px;

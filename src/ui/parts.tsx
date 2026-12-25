@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Firewall, Host, Snapshot } from '../types';
 
-export const stateLabel = { active: 'Активен', inactive: 'Неактивен', unknown: 'Не определён' } as const;
+const stateLabel = { active: 'Активен', inactive: 'Неактивен', unknown: 'Не определён' } as const;
 export const time = (stamp: number | undefined, language: Language) => stamp ? new Date(stamp).toLocaleString(language) : '—';
 export const hostName = (host: Host) => host.metadata.label || host.metadata.hostname;
 
@@ -23,17 +23,20 @@ export function Notice({ children, error = false, onDismiss }: {
   </div>;
 }
 
+function StatusDot({ status, label }: { status: Firewall['status']; label: string }) {
+  return <span className={'status-dot ' + status} role="img" aria-label={label} title={label} />;
+}
+
 export function State({ firewall }: { firewall: Firewall }) {
   const { t } = useTranslation();
-  return <span className={'state ' + firewall.status}>{t(stateLabel[firewall.status])}</span>;
+  return <StatusDot status={firewall.status} label={t(stateLabel[firewall.status])} />;
 }
 
 export function FwmanServiceState({ installed }: { installed?: boolean }) {
   const { t } = useTranslation();
-  if (installed === undefined) return <span className="state unknown">{t('Не проверена')}</span>;
-  return <span className={'state ' + (installed ? 'active' : 'inactive')}>
-    {t(installed ? 'Установлена' : 'Не установлена')}
-  </span>;
+  if (installed === undefined) return <StatusDot status="unknown" label={t('Не проверена')} />;
+  return <StatusDot status={installed ? 'active' : 'inactive'}
+    label={t(installed ? 'Установлена' : 'Не установлена')} />;
 }
 
 export function DataTable({ headers, children, className }: { headers: readonly ReactNode[]; children: ReactNode; className?: string }) {
@@ -105,7 +108,7 @@ export function FleetTable({ hosts, snapshots, errors, checks, toggle, toggleAll
           </td>
           <td>{snapshot?.os || metadata.os || '—'}</td>
           <td>
-            {errors[token] ? <span className="state unknown" title={message(errors[token])}>{t('Ошибка SSH')}</span> :
+            {errors[token] ? <span className="ssh-error" title={message(errors[token])}>{t('Ошибка SSH')}</span> :
               snapshot?.firewalls.length ? snapshot.firewalls.map((fw) =>
                 <small className="backend-label" key={fw.backend}>{fw.backend} <State firewall={fw} /></small>) :
                 snapshot ? t('Не обнаружен') : '—'}
