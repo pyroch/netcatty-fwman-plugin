@@ -5,7 +5,7 @@ const directory = '/etc/fwman';
 export const committed = directory + '/nftables.conf';
 const loader = directory + '/load-nftables';
 const service = 'fwman.service';
-const unitPath = '/etc/systemd/system/' + service;
+export const unitPath = '/etc/systemd/system/' + service;
 
 const unit = [
   '[Unit]',

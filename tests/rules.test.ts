@@ -220,6 +220,25 @@ test('Предпросмотр читает свежий firewall и прове�
   assert.ok(!stages.includes('check'));
 });
 
+test('Быстрая проверка сервера определяет наличие службы FWMan', async () => {
+  for (const [status, installed] of [['installed', true], ['absent', false], ['', undefined]] as const) {
+    const ssh = new Ssh({
+      async execHostCommand({ command }) {
+        assert.match(command, /\[ -f \/etc\/systemd\/system\/fwman\.service \]/);
+        const stdout = '__SSH__\n\n__OS__\nDebian\n__INTERFACES__\n[]\n__FIREWALLS__\n' +
+          (status ? '__FWMAN_SERVICE__\n' + status + '\n' : '');
+        return { stdout, stderr: '', exitCode: 0, truncated: false, durationMs: 0 };
+      },
+      async probeHost() {
+        assert.fail('Быстрая проверка не должна запускать отдельный SSH-пробник');
+      },
+    }, 'lab');
+    const snapshot = await inspectHost(ssh, '', 'summary');
+    assert.equal(snapshot.fwmanServiceInstalled, installed);
+    assert.equal(snapshot.os, 'Debian');
+  }
+});
+
 const dockerIptables = [
   '## iptables-nft-save', '*filter', ':FORWARD DROP [0:0]', '-A FORWARD -j DOCKER-FORWARD', 'COMMIT',
   '## iptables-legacy-save', '## ip6tables-save (nft)', '*nat', ':PREROUTING ACCEPT [0:0]',

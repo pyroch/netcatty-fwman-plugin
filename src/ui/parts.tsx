@@ -28,6 +28,14 @@ export function State({ firewall }: { firewall: Firewall }) {
   return <span className={'state ' + firewall.status}>{t(stateLabel[firewall.status])}</span>;
 }
 
+export function FwmanServiceState({ installed }: { installed?: boolean }) {
+  const { t } = useTranslation();
+  if (installed === undefined) return <span className="state unknown">{t('Не проверена')}</span>;
+  return <span className={'state ' + (installed ? 'active' : 'inactive')}>
+    {t(installed ? 'Установлена' : 'Не установлена')}
+  </span>;
+}
+
 export function DataTable({ headers, children, className }: { headers: readonly ReactNode[]; children: ReactNode; className?: string }) {
   return <div className="table-wrap">
     <table className={className}><thead><tr>{headers.map((header, i) => <th key={i} scope="col">{header}</th>)}</tr></thead>
@@ -80,7 +88,8 @@ export function FleetTable({ hosts, snapshots, errors, checks, toggle, toggleAll
     title={t('Выбрать или снять выделение всех серверов по текущему фильтру')}
     checked={allChecked} disabled={!hosts.length} onChange={(event) => toggleAll(event.currentTarget.checked)} />;
   return <>
-    <DataTable className="fleet-table" headers={[selectAll, t('Сервер / адрес'), t('ОС'), 'Firewall', t('Правила'), t('Сокеты'), t('Синхронизация')]}>
+    <DataTable className="fleet-table" headers={[selectAll, t('Сервер / адрес'), t('ОС'), 'Firewall',
+      t('Служба FWMan'), t('Правила'), t('Сокеты'), t('Синхронизация')]}>
       {hosts.slice(current * size, (current + 1) * size).map((host) => {
         const { token, metadata } = host;
         const snapshot = snapshots[token];
@@ -101,6 +110,7 @@ export function FleetTable({ hosts, snapshots, errors, checks, toggle, toggleAll
                 <small className="backend-label" key={fw.backend}>{fw.backend} <State firewall={fw} /></small>) :
                 snapshot ? t('Не обнаружен') : '—'}
           </td>
+          <td><FwmanServiceState installed={errors[token] ? undefined : snapshot?.fwmanServiceInstalled} /></td>
           <td>{totals.join(' · ') || '—'}</td>
           <td>{snapshot && !snapshot.detailsPending && !snapshot.issues.some((issue) => issue.startsWith('Слушающие сокеты:'))
             ? new Set(snapshot.listeners.map(({ protocol, address, port }) => [protocol, address, port].join('/'))).size : '—'}</td>

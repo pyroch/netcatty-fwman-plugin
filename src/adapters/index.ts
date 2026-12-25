@@ -4,6 +4,7 @@ import { nftables } from './nftables';
 import { ufw } from './ufw';
 import { errorText } from '../ssh';
 import { inspectDocker } from '../docker';
+import { unitPath } from '../persistence';
 import type { Ssh } from '../ssh';
 import type { Backend, Firewall, Listener, Snapshot } from '../types';
 
@@ -40,8 +41,11 @@ export async function inspectHost(ssh: Ssh, metadataOs = '', view: 'full' | 'sum
     'for tool in nft ufw firewall-cmd docker iptables-save ip6tables-save iptables-nft-save ip6tables-nft-save iptables-legacy-save ip6tables-legacy-save; do',
     '  if command -v "$tool" >/dev/null; then printf "%s\\n" "$tool"; fi',
     'done',
+    'printf "__FWMAN_SERVICE__\\n"; if [ -f ' + unitPath + ' ]; then echo installed; else echo absent; fi',
   ].join('\n'));
-  const [, connection = '', os = '', network = '', tools = ''] = info.stdout.split(/^__(?:SSH|OS|INTERFACES|FIREWALLS)__\n/m);
+  const [, connection = '', os = '', network = '', tools = '', service = ''] =
+    info.stdout.split(/^__(?:SSH|OS|INTERFACES|FIREWALLS|FWMAN_SERVICE)__\n/m);
+  const serviceStatus = service.trim();
   const [peer = '', , local = '', port = ''] = connection.trim().split(/\s+/);
   const issues = info.stderr.trim() ? [errorText(info.stderr.trim())] : [];
   const links: { ifname: string; addr_info?: { local: string; prefixlen: number }[] }[] = network.trim()
@@ -69,6 +73,7 @@ export async function inspectHost(ssh: Ssh, metadataOs = '', view: 'full' | 'sum
     os: os.trim().replace(/^"|"$/g, '') || metadataOs || '—',
     ssh: { peer, local, port: Number(port) },
     interfaces, addresses, firewalls, ...docker, issues, at: Date.now(),
+    fwmanServiceInstalled: serviceStatus === 'installed' ? true : serviceStatus === 'absent' ? false : undefined,
   };
   if (!details) return { ...snapshot, listeners: [], ...(view === 'summary' ? { detailsPending: true } : {}) };
 

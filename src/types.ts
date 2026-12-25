@@ -70,6 +70,7 @@ export type Snapshot = {
   listeners: Listener[];
   detailsPending?: boolean;
   firewalls: Firewall[];
+  fwmanServiceInstalled?: boolean;
   docker?: { ports: DockerPort[]; fingerprint: string };
   dockerError?: string;
   issues: string[];

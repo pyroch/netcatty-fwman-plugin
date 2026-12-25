@@ -1,7 +1,7 @@
 import { useTranslation } from './i18n';
 import { useState } from 'react';
 import type { Backup, Backend, Firewall, Host, Rule, Snapshot } from '../types';
-import { DataTable, Notice, Pager, RawText, State, hostName, time } from './parts';
+import { DataTable, FwmanServiceState, Notice, Pager, RawText, State, hostName, time } from './parts';
 import { writeAvailability } from '../adapters';
 import { matchesPort } from '../rules';
 
@@ -67,6 +67,9 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
           <div><dt>{t('IP-адреса')}</dt><dd>{snapshot.addresses.join(', ') || '—'}</dd></div>
           <div><dt>Backend</dt><dd>{firewalls.length ? firewalls.map((fw) =>
             <span className="backend-label" key={fw.backend}>{fw.backend} <State firewall={fw} /></span>) : t('Не обнаружен')}</dd></div>
+          <div><dt>{t('Служба FWMan')}</dt><dd>
+            <FwmanServiceState installed={failure ? undefined : snapshot.fwmanServiceInstalled} />
+          </dd></div>
         </dl>
         {writeError && <Notice>{writeError}</Notice>}
         {snapshot.issues.map((issue, i) => <Notice key={i} error>{issue}</Notice>)}
