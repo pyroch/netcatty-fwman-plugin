@@ -10,7 +10,7 @@ const tabs = ['Обзор', 'Правила', 'Слушающие порты', '
 type Tab = typeof tabs[number];
 
 export function Server({ host, snapshot, failure, busy, backups, refresh, refreshing, remove, reset, addDocker, edit, drop, backup,
-  restore, deleteBackup, copy, addMenu, toggleAdd }: {
+  restore, deleteBackup, copy, addMenu, toggleAdd, selectedHostCount }: {
   host: Host; snapshot?: Snapshot; failure?: string; busy: boolean; backups: Backup[];
   refresh: () => void; refreshing: boolean; remove: () => void; edit: (rule: Rule, position: string) => void;
   reset: () => void;
@@ -20,6 +20,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
   copy: (text: string) => void;
   addMenu?: Pick<ComponentProps<typeof RuleAddMenu>, 'sources' | 'onClose' | 'onCreate' | 'onCopy'>;
   toggleAdd: () => void;
+  selectedHostCount: number;
 }) {
   const { t, message, language } = useTranslation();
   const [tab, setTab] = useState<Tab>('Обзор');
@@ -97,7 +98,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
         : t('Большой набор правил. Показаны политики и примеры правил из каждой таблицы.')}</Notice>}
       {writeError && fw.backend === 'nftables' && <Notice>{writeError}</Notice>}
       <Rules firewall={fw} canWrite={canWriteNftables && fw.backend === 'nftables'} busy={busy}
-        showSelection={showRuleSelection} edit={edit} drop={drop} />
+        showSelection={showRuleSelection} selectedHostCount={selectedHostCount} edit={edit} drop={drop} />
     </section>) : <p>{t('Правила пока недоступны.')}</p>)}
     {tab === 'Слушающие порты' && (snapshot?.detailsPending
       ? <p>{failure ? t('Не удалось прочитать сокеты.') : t('Загрузка сокетов…')}</p>
@@ -130,9 +131,9 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
   </section>;
 }
 
-function Rules({ firewall, canWrite, busy, showSelection, edit, drop }: {
+function Rules({ firewall, canWrite, busy, showSelection, selectedHostCount, edit, drop }: {
   firewall: Firewall; canWrite: boolean; busy: boolean; showSelection: boolean; edit: (rule: Rule, position: string) => void;
-  drop: (rules: Rule[], batch: boolean) => void;
+  drop: (rules: Rule[], batch: boolean) => void; selectedHostCount: number;
 }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
@@ -156,6 +157,8 @@ function Rules({ firewall, canWrite, busy, showSelection, edit, drop }: {
   const selectable = canWrite && showSelection;
   const matching = selectable ? rules.flatMap(({ managed }) => managed ? [managed] : []) : [];
   const selection = matching.filter(({ id }) => selected.has(id));
+  const batchUnavailable = selection.some((rule) => rule.docker) ? t('Ограничения Docker удаляются на каждом сервере отдельно.') :
+    selectedHostCount === 0 ? t('Отметьте целевые серверы в списке серверов.') : undefined;
   const allChecked = matching.length > 0 && selection.length === matching.length;
   function select(items: Rule[], checked: boolean) {
     setSelected((previous) => {
@@ -185,9 +188,15 @@ function Rules({ firewall, canWrite, busy, showSelection, edit, drop }: {
       </select></label>
       {firewall.backend === 'nftables' && <label><input type="checkbox" checked={managedOnly}
         onChange={(event) => { setPage(0); setManagedOnly(event.currentTarget.checked); }} /> {t('Правила FWMan')}</label>}
-      {selectable && <button className="danger" disabled={busy || !selection.length} onClick={() => drop(selection, false)}>
-        {t('Удалить выбранные правила ({count})', { count: selection.length })}
-      </button>}
+      {selectable && <>
+        <button className="danger" disabled={busy || !selection.length} onClick={() => drop(selection, false)}>
+          {t('Удалить выбранные правила ({count})', { count: selection.length })}
+        </button>
+        <button className="danger" disabled={busy || !selection.length || Boolean(batchUnavailable)}
+          title={batchUnavailable} onClick={() => drop(selection, true)}>
+          {t('Удалить правила ({rules}) на выбранных серверах ({hosts})', { rules: selection.length, hosts: selectedHostCount })}
+        </button>
+      </>}
     </div>
     <DataTable className={showSelection ? 'rules-table selectable-rules-table' : 'rules-table'}
       headers={[...(showSelection ? [selectable ? selectAll : ''] : []), t('Цепочка / условия'), t('Протокол'), t('Порт'), t('Адрес'), t('Действие'), '']}>

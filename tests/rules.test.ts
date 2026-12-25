@@ -319,6 +319,26 @@ test('Пакетное удаление проверяет все выбранн
   assert.deepEqual(equivalent.after, [managed[0], managed[2], managed[3]]);
 });
 
+test('Удаление нескольких эквивалентных правил проверяет весь набор на каждом сервере', async () => {
+  const source = ['443', '8443'].map((ports, index) =>
+    validateDraft({ ...emptyDraft, ports }, base.interfaces, String(index + 1).repeat(24)));
+  const target = source.map((rule, index) => ({ ...rule, id: String(index + 3).repeat(24) }));
+  const retained = validateDraft({ ...emptyDraft, ports: '9443' }, base.interfaces, '5'.repeat(24));
+  const snapshot = (managed: Rule[]) => ({ ...base, firewalls: [{ ...base.firewalls[0], managed }] });
+  const change = { kind: 'delete' as const, equivalent: true, rules: source };
+  const [matched, missing, ambiguous] = await fleet([
+    snapshot([target[0], retained, target[1]]),
+    snapshot([target[0], retained]),
+    snapshot([...target, { ...target[1], id: '6'.repeat(24) }]),
+  ], (host) => planChange(host, change));
+  assert.equal(matched.status, 'fulfilled');
+  assert.deepEqual(matched.value.after, [retained]);
+  for (const result of [missing, ambiguous]) {
+    assert.equal(result.status, 'rejected');
+    assert.match(String(result.reason), /Ожидалось одно совпадающее правило/);
+  }
+});
+
 test('Активный legacy и непроверенный iptables блокируют запись при наличии iptables-nft', () => {
   const nft = parseIptables(dockerIptables);
   const variants = [

@@ -7,7 +7,7 @@
     "en": "Linux firewall inspection and managed nftables rules over Vault SSH.",
     "ru": "Диагностика Linux firewall и управление правилами nftables через Vault SSH."
   },
-  "version": "0.1.67",
+  "version": "0.1.68",
   "publisher": "FWMan",
   "license": "GPL-3.0-or-later",
   "engines": { "netcatty": ">=1.2.4", "api": ">=0.1.0-internal.1 <0.2.0" },

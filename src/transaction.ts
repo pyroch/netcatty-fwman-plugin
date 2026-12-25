@@ -270,12 +270,19 @@ export async function planChange(snapshot: Snapshot, change: Change): Promise<Pl
     if (new Set(after.map(({ id }) => id)).size !== after.length) throw new Error('В копии есть повторяющиеся идентификаторы правил.');
   } else if (change.kind === 'delete') {
     const removedIds = new Set<string>();
+    const equivalentRules = new Map<string, Rule | undefined>();
+    if (change.equivalent) {
+      for (const rule of before) {
+        const key = ruleKey(rule);
+        equivalentRules.set(key, equivalentRules.has(key) ? undefined : rule);
+      }
+    }
     for (const original of change.rules) {
       const key = ruleKey(original);
       if (change.equivalent) {
-        const matches = before.filter((rule) => ruleKey(rule) === key);
-        if (matches.length !== 1) throw new Error('Ожидалось одно совпадающее правило. Обновите список правил.');
-        removedIds.add(matches[0].id);
+        const match = equivalentRules.get(key);
+        if (!match || removedIds.has(match.id)) throw new Error('Ожидалось одно совпадающее правило. Обновите список правил.');
+        removedIds.add(match.id);
       } else {
         const rule = beforeById.get(original.id);
         if (!rule || ruleKey(rule) !== key) throw new Error('Правило было изменено. Обновите список правил.');

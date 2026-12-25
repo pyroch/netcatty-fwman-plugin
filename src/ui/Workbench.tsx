@@ -495,6 +495,7 @@ export function Workbench({ context }: { context: PluginContext }) {
         <button className="link" onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('← Все серверы')}</button>
         <Server key={selectedHost.token} host={selectedHost} snapshot={snapshots[selectedHost.token]}
           failure={errors[selectedHost.token]} busy={isBusy} backups={backups.filter(({ host }) => host === hostIdentity(selectedHost))}
+          selectedHostCount={chosen.length}
           addMenu={addMenu === 'server' ? {
             sources: ruleSources([selectedHost]),
             onClose: () => setAddMenu(undefined),
