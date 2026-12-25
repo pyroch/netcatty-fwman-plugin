@@ -49,9 +49,9 @@ function changes(plan: Plan) {
   ];
 }
 
-export function RuleAddMenu({ anchor, sources, busy, onClose, onCreate, onCopy }: {
+export function RuleAddMenu({ anchor, sources, busy, onClose, onCreate, onAddDocker, onCopy }: {
   anchor: string; sources: { host: Host; ruleCount?: number }[]; busy: boolean;
-  onClose: () => void; onCreate: () => void; onCopy: (source: Host) => void;
+  onClose: () => void; onCreate: () => void; onAddDocker?: () => void; onCopy: (source: Host) => void;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
@@ -64,6 +64,7 @@ export function RuleAddMenu({ anchor, sources, busy, onClose, onCreate, onCopy }
   return <PluginPopover anchor={anchor} open width={310} maxHeight={420} onClose={onClose}>
     <div className="rule-add-menu" aria-label={t('Добавление правил')}>
       <button type="button" disabled={busy} onClick={onCreate}>{t('Создать правило')}</button>
+      {onAddDocker && <button type="button" disabled={busy} onClick={onAddDocker}>{t('Ограничить порт Docker')}</button>}
       <h3>{t('Скопировать правила с сервера')}</h3>
       {(query || sources.length > pageSize) && <input type="search" aria-label={t('Поиск сервера-источника')}
         placeholder={t('Имя или адрес сервера')} value={query} disabled={busy}

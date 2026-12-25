@@ -529,7 +529,12 @@ export function Workbench({ context }: { context: PluginContext }) {
         <button className="link" onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('← Все серверы')}</button>
         <Server key={selectedHost.token} host={selectedHost} snapshot={snapshots[selectedHost.token]}
           failure={errors[selectedHost.token]} busy={isBusy} backups={backups.filter(({ host }) => host === hostIdentity(selectedHost))}
-          addOpen={addMenu === 'server'}
+          addMenu={addMenu === 'server' ? {
+            sources: ruleSources([selectedHost]),
+            onClose: () => setAddMenu(undefined),
+            onCreate: () => openEditor([selectedHost]),
+            onCopy: (source) => chooseCopyRules(source, [selectedHost]),
+          } : undefined}
           toggleAdd={() => { setFailure(''); setAddMenu(addMenu === 'server' ? undefined : 'server'); }}
           refresh={() => refresh([selectedHost])} refreshing={refreshing.has(selectedHost.token)} remove={() => removeHosts([selectedHost])}
           reset={() => prepare([selectedHost], { kind: 'reset' })}
@@ -539,9 +544,6 @@ export function Workbench({ context }: { context: PluginContext }) {
           backup={() => backup(selectedHost)} restore={(item) => prepare([selectedHost], { kind: 'restore', rules: item.rules })}
           deleteBackup={(item) => deleteBackup(selectedHost, item)}
           copy={copy} exportReport={() => diagnostics([selectedHost])} />
-        {addMenu === 'server' && <RuleAddMenu anchor="fwman-server-add-actions" sources={ruleSources([selectedHost])}
-          busy={isBusy} onClose={() => setAddMenu(undefined)} onCreate={() => openEditor([selectedHost])}
-          onCopy={(source) => chooseCopyRules(source, [selectedHost])} />}
       </>}
       {!activePanel && mode === 'compare' && chosen.length >= 2 &&
         <Compare hosts={chosen} snapshots={snapshots} errors={errors} load={(host) => loadDetails([host])}

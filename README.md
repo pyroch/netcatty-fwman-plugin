@@ -7,7 +7,7 @@ An agentless firewall workbench for Linux hosts saved in [Netcatty](https://gith
 Use Netcatty 1.2.4 or newer with plugin API `>=0.1.0-internal.1 <0.2.0`, as declared in the [plugin manifest](netcatty.plugin.json).
 
 1. [Build the package from source](#build-test-and-package).
-2. In Netcatty 1.2.4, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.1.51.ncpkg`.
+2. In Netcatty 1.2.4, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.1.52.ncpkg`.
 3. Review the requested permissions and enable **FWMan**.
 4. Open **Vault → Extensions → Firewall**, click **Select from Vault**, and pick your saved Linux SSH hosts. For a new host, establish trust in its SSH host key through a regular Vault connection first.
 
@@ -47,7 +47,7 @@ An accept verdict in one nftables base chain can still be followed by a drop or 
 
 ### Restrict a published Docker port
 
-In the nftables rules view, choose **Restrict Docker port**, select the TCP or UDP publication and incoming interface, and enter allowed IPv4 or IPv6 addresses or CIDRs. Use commas or one source per line. Preview, start a trial, and save the restriction.
+On the server page, open **Add rule → Restrict Docker port**, select the TCP or UDP publication and incoming interface, and enter allowed IPv4 or IPv6 addresses or CIDRs. Use commas or one source per line. Preview, start a trial, and save the restriction.
 
 FWMan matches the published host address, protocol, and host port before DNAT. For a publication such as `1242:8080`, the rule matches `1242`. Sources outside the allowlist are dropped on the selected interface. On a dual-stack publication, include sources from both address families when both should retain access. Allowed traffic continues through Docker's filtering. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/).
 
@@ -68,7 +68,7 @@ npm test
 npm run pack
 ```
 
-`npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.51.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
+`npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.52.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
 
 ### Debian integration lab
 

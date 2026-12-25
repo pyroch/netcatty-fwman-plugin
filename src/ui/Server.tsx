@@ -1,7 +1,8 @@
 import { useTranslation } from './i18n';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { Backup, Backend, Firewall, Host, Rule, Snapshot } from '../types';
 import { DataTable, FwmanServiceState, Notice, Pager, RawText, State, hostName, time } from './parts';
+import { RuleAddMenu } from './ChangePanel';
 import { writeAvailability } from '../adapters';
 import { matchesPort } from '../rules';
 
@@ -9,7 +10,7 @@ const tabs = ['Обзор', 'Правила', 'Слушающие порты', '
 type Tab = typeof tabs[number];
 
 export function Server({ host, snapshot, failure, busy, backups, refresh, refreshing, remove, reset, addDocker, edit, drop, backup,
-  restore, deleteBackup, copy, exportReport, addOpen, toggleAdd }: {
+  restore, deleteBackup, copy, exportReport, addMenu, toggleAdd }: {
   host: Host; snapshot?: Snapshot; failure?: string; busy: boolean; backups: Backup[];
   refresh: () => void; refreshing: boolean; remove: () => void; edit: (rule: Rule, position: string) => void;
   reset: () => void;
@@ -17,7 +18,8 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
   drop: (rule: Rule, batch: boolean) => void; backup: () => void; restore: (backup: Backup) => void;
   deleteBackup: (backup: Backup) => void;
   copy: (text: string) => void; exportReport: () => void;
-  addOpen: boolean; toggleAdd: () => void;
+  addMenu?: Pick<ComponentProps<typeof RuleAddMenu>, 'sources' | 'onClose' | 'onCreate' | 'onCopy'>;
+  toggleAdd: () => void;
 }) {
   const { t, message, language } = useTranslation();
   const [tab, setTab] = useState<Tab>('Обзор');
@@ -38,7 +40,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
     <header className="section-head">
       <div><h2>{hostName(host)}</h2><p>{host.metadata.hostname} · {snapshot?.os || host.metadata.os || t('ОС не определена')}</p></div>
       <div className="actions server-toolbar">
-        <button id="fwman-server-add-actions" className="primary" aria-expanded={addOpen} disabled={busy}
+        <button id="fwman-server-add-actions" className="primary" aria-expanded={Boolean(addMenu)} disabled={busy}
           onClick={toggleAdd}>{t('Добавить правило')}</button>
         <button disabled={busy || refreshing} onClick={refresh}>{t(refreshing ? 'Проверка сервера…' : 'Проверить сервер')}</button>
         <button disabled={busy} onClick={exportReport}>{t('Диагностика')}</button>
@@ -46,6 +48,8 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
         <button className="danger" disabled={busy} onClick={remove}>{t('Убрать из FWMan')}</button>
       </div>
     </header>
+    {addMenu && <RuleAddMenu {...addMenu} anchor="fwman-server-add-actions" busy={busy}
+      onAddDocker={canWriteNftables && snapshot?.docker?.ports.length ? addDocker : undefined} />}
     {failure && <Notice error>{failure}</Notice>}
     <nav className="tabs" aria-label={t('Сведения о сервере')}>
       {tabs.map((name) => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{t(name)}</button>)}
@@ -95,7 +99,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
         : t('Большой набор правил. Показаны политики и примеры правил из каждой таблицы.')}</Notice>}
       {writeError && fw.backend === 'nftables' && <Notice>{writeError}</Notice>}
       <Rules firewall={fw} canWrite={canWriteNftables && fw.backend === 'nftables'} busy={busy}
-        addDocker={snapshot?.docker?.ports.length ? addDocker : undefined} edit={edit} drop={drop} />
+        edit={edit} drop={drop} />
     </section>) : <p>{t('Правила пока недоступны.')}</p>)}
     {tab === 'Слушающие порты' && (snapshot?.detailsPending
       ? <p>{failure ? t('Не удалось прочитать сокеты.') : t('Загрузка сокетов…')}</p>
@@ -128,9 +132,8 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
   </section>;
 }
 
-function Rules({ firewall, canWrite, busy, addDocker, edit, drop }: {
+function Rules({ firewall, canWrite, busy, edit, drop }: {
   firewall: Firewall; canWrite: boolean; busy: boolean; edit: (rule: Rule, position: string) => void;
-  addDocker?: () => void;
   drop: (rule: Rule, batch: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -167,7 +170,6 @@ function Rules({ firewall, canWrite, busy, addDocker, edit, drop }: {
       </select></label>
       {firewall.backend === 'nftables' && <label><input type="checkbox" checked={managedOnly}
         onChange={(event) => { setPage(0); setManagedOnly(event.currentTarget.checked); }} /> {t('Правила FWMan')}</label>}
-      {canWrite && addDocker && <button disabled={busy} onClick={addDocker}>{t('Ограничить порт Docker')}</button>}
     </div>
     <DataTable headers={[t('Цепочка / условия'), t('Протокол'), t('Порт'), t('Адрес'), t('Действие'), '']}>
       {rules.slice(current * size, (current + 1) * size).map((row, i) => {
