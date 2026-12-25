@@ -158,6 +158,15 @@ button.danger:hover:not(:disabled) { background: hsl(4 68% 33%); }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: 7px 9px; vertical-align: top; border-bottom: 1px solid hsl(var(--border)); }
 .fleet-table th { font-size: 14px; line-height: 22px; }
+.fleet-table td { vertical-align: middle; }
+.fleet-table .fleet-checkbox { margin-block: 0; }
+.fleet-table :is(th, td):nth-last-child(-n+3) {
+  width: 1%;
+  padding-inline: 14px;
+  white-space: nowrap;
+}
+.fleet-table :is(th, td):is(:nth-last-child(2), :nth-last-child(3)) { text-align: center; }
+.fleet-table td:nth-last-child(-n+2) { font-variant-numeric: tabular-nums; }
 .fleet-table th:first-child, .fleet-table td:first-child,
 .copy-rules-table th:first-child, .copy-rules-table td:first-child { width: 1px; padding-right: 3px; white-space: nowrap; }
 .fleet-table th:nth-child(2), .fleet-table td:nth-child(2) { padding-left: 6px; }
@@ -191,7 +200,7 @@ code { white-space: pre-wrap; overflow-wrap: anywhere; }
   forced-color-adjust: none;
 }
 .status-dot.active { background: hsl(148 58% 46%); }
-.status-dot.inactive { background: hsl(0 76% 56%); }
+.status-dot.inactive { background: hsl(0 0% 52%); }
 .status-dot.unknown { background: hsl(35 88% 49%); }
 .ssh-error {
   font-size: 11px;

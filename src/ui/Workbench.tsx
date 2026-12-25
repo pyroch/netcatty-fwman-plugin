@@ -11,7 +11,7 @@ import type { Backup, Draft, EventRecord, Host, Rule, Snapshot } from '../types'
 import { ChangePanel, CopyRuleSelection, RuleAddMenu, RuleEditor } from './ChangePanel';
 import type { Result } from './ChangePanel';
 import { Server } from './Server';
-import { DataTable, FleetTable, Notice, hostName, time } from './parts';
+import { DataTable, FleetTable, Notice, fwmanRuleCount, hostName, time } from './parts';
 
 type Editor = { targets: Host[]; draft: Draft; dropOthers: boolean; original?: Rule; docker?: boolean };
 type CopyDraft = { source: Host; targets: Host[]; rules: Rule[]; selected: Set<string> };
@@ -402,8 +402,7 @@ export function Workbench({ context }: { context: PluginContext }) {
   const addActionsExpanded = addMenu === 'fleet' && chosen.length > 0;
   const ruleSources = (targets: Host[]) => hosts.filter((host) => !targets.some(({ token }) => token === host.token))
     .map((host) => {
-      const ruleCount = errors[host.token] ? undefined : snapshots[host.token]?.firewalls
-        .find(({ backend }) => backend === 'nftables')?.managed?.length;
+      const ruleCount = fwmanRuleCount(snapshots[host.token], errors[host.token]);
       return { host, ruleCount };
     }).sort((a, b) => Number(Boolean(b.ruleCount)) - Number(Boolean(a.ruleCount)));
   const toggle = (token: string) => setChecked((current) => {

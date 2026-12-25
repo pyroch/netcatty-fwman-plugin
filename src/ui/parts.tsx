@@ -7,6 +7,11 @@ const stateLabel = { active: 'Активен', inactive: 'Неактивен', u
 export const time = (stamp: number | undefined, language: Language) => stamp ? new Date(stamp).toLocaleString(language) : '—';
 export const hostName = (host: Host) => host.metadata.label || host.metadata.hostname;
 
+export function fwmanRuleCount(snapshot: Snapshot | undefined, failure?: string) {
+  if (failure) return undefined;
+  return snapshot?.firewalls.find(({ backend }) => backend === 'nftables')?.managed?.length;
+}
+
 export function Notice({ children, error = false, onDismiss }: {
   children: ReactNode; error?: boolean; onDismiss?: () => void;
 }) {
@@ -92,12 +97,10 @@ export function FleetTable({ hosts, snapshots, errors, checks, toggle, toggleAll
     checked={allChecked} disabled={!hosts.length} onChange={(event) => toggleAll(event.currentTarget.checked)} />;
   return <>
     <DataTable className="fleet-table" headers={[selectAll, t('Сервер / адрес'), t('ОС'), 'Firewall',
-      t('Служба FWMan'), t('Правила'), t('Сокеты'), t('Синхронизация')]}>
+      t('Служба FWMan'), t('Правила FWMan'), t('Синхронизация')]}>
       {hosts.slice(current * size, (current + 1) * size).map((host) => {
         const { token, metadata } = host;
         const snapshot = snapshots[token];
-        const totals = snapshot?.firewalls.filter(({ status }) => status !== 'unknown')
-          .map((fw) => fw.backend + ' ' + (fw.partialRules ? '≥' : '') + fw.rules.length) ?? [];
         return <tr key={token}>
           <td><input type="checkbox" className="fleet-checkbox" aria-label={t('Выбрать {host}', { host: hostName(host) })}
             checked={checks.has(token)} onChange={() => toggle(token)} /></td>
@@ -114,9 +117,7 @@ export function FleetTable({ hosts, snapshots, errors, checks, toggle, toggleAll
                 snapshot ? t('Не обнаружен') : '—'}
           </td>
           <td><FwmanServiceState installed={errors[token] ? undefined : snapshot?.fwmanServiceInstalled} /></td>
-          <td>{totals.join(' · ') || '—'}</td>
-          <td>{snapshot && !snapshot.detailsPending && !snapshot.issues.some((issue) => issue.startsWith('Слушающие сокеты:'))
-            ? new Set(snapshot.listeners.map(({ protocol, address, port }) => [protocol, address, port].join('/'))).size : '—'}</td>
+          <td>{fwmanRuleCount(snapshot, errors[token]) ?? '—'}</td>
           <td>{time(snapshot?.at, language)}</td>
         </tr>;
       })}

@@ -62,7 +62,6 @@ const english = {
   'Установлена': 'Installed',
   'Не установлена': 'Not installed',
   'Не проверена': 'Not checked',
-  'Сокеты': 'Sockets',
   'Синхронизация': 'Last sync',
   'Синхронизировать': 'Sync',
   'Ошибка SSH': 'SSH error',

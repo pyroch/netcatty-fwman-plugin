@@ -7,7 +7,7 @@ An agentless firewall workbench for Linux hosts saved in [Netcatty](https://gith
 Use Netcatty 1.2.4 or newer with plugin API `>=0.1.0-internal.1 <0.2.0`, as declared in the [plugin manifest](netcatty.plugin.json).
 
 1. [Build the package from source](#build-test-and-package).
-2. In Netcatty 1.2.4, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.1.59.ncpkg`.
+2. In Netcatty 1.2.4, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.1.64.ncpkg`.
 3. Review the requested permissions and enable **FWMan**.
 4. Open **Vault → Extensions → Firewall**, click **Select from Vault**, and pick your saved Linux SSH hosts. For a new host, establish trust in its SSH host key through a regular Vault connection first.
 
@@ -15,8 +15,8 @@ The plugin ID is `io.github.fwman`. FWMan follows the Netcatty locale, with Engl
 
 ## Highlights
 
-- **Fleet inspection** with a searchable server list and per-host refresh.
-- **Firewall and socket inventory** with views for nftables, UFW, firewalld, iptables, raw configuration, and listening sockets reported by `ss`.
+- **Fleet inspection** with a searchable server list, per-host refresh, and a count of the FWMan rules currently applied on each server. A dash means the count is unavailable.
+- **Firewall and socket inventory** with views for nftables, UFW, firewalld, and iptables, plus raw configuration and a **Listening ports** tab on each server page.
 - **Managed nftables rules** for input, output, and eligible forward traffic, with IPv4/IPv6, CIDR, TCP, UDP, ICMP, and port lists and ranges. Changes are scoped to `inet fwman`.
 - **Source allowlists** for host ports and for TCP or UDP ports published by a local Docker daemon.
 - **Fleet operations** for adding, copying, deleting, or resetting managed rules on up to 12 hosts per write operation. Preflight and trial results are shown for each host.
@@ -34,7 +34,7 @@ UFW, firewalld, and iptables are inspection backends. FWMan blocks writes when U
 
 Rules reported by `iptables-nft` can also appear in the nftables view.
 
-Status dots are green for active firewalls or an installed FWMan service, red for inactive firewalls or an absent service, and orange when the status is unknown or has not been checked. Hover over a dot to see its exact status.
+Status dots are green for active firewalls or an installed FWMan service, gray for inactive firewalls or an absent service, and orange when the status is unknown or has not been checked. Hover over a dot to see its exact status.
 
 ## Work with rules
 
@@ -72,7 +72,7 @@ npm test
 npm run pack
 ```
 
-`npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.59.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
+`npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.64.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
 
 ### Debian integration lab
 
