@@ -5,7 +5,7 @@ import { inspectHost, writeAvailability } from '../adapters';
 import { hostIdentity, resolveHosts, uniqueHosts } from '../hosts';
 import { draftOf, emptyDraft, newId, nftPolicy } from '../rules';
 import { createSshScheduler, errorText, fleet, Ssh } from '../ssh';
-import { transaction } from '../transaction';
+import { NoMatchingDeleteRules, transaction } from '../transaction';
 import type { Change } from '../transaction';
 import type { Backup, Draft, EventRecord, Host, Rule, Snapshot } from '../types';
 import { ChangePanel, CopyRuleSelection, RuleAddMenu, RuleEditor } from './ChangePanel';
@@ -231,7 +231,11 @@ export function Workbench({ context }: { context: PluginContext }) {
     const plans = await fleet(targets, (host) => transaction.preview(ssh(host), change));
     setResults(targets.map((host, i) => {
       const item = plans[i];
-      return item.status === 'fulfilled' ? { host, plan: item.value } : { host, error: errorText(item.reason) };
+      if (item.status === 'fulfilled') return { host, plan: item.value };
+      if (item.reason instanceof NoMatchingDeleteRules) {
+        return { host, result: item.reason.message, warnings: item.reason.warnings };
+      }
+      return { host, error: errorText(item.reason) };
     }));
     setCopySource(source);
     setPreview(true);
@@ -387,12 +391,13 @@ export function Workbench({ context }: { context: PluginContext }) {
     });
   }
 
-  const filtered = hosts.filter((host) => {
+  const search = filter.trim().toLowerCase();
+  const filtered = !state && !search ? hosts : hosts.filter((host) => {
     const snapshot = snapshots[host.token];
     return (!state || (state === 'errors' ? errors[host.token] || snapshot?.firewalls.some((fw) => fw.error) :
       snapshot?.firewalls.some((fw) => fw.status === state))) &&
-      [hostName(host), host.metadata.hostname, host.metadata.group, snapshot?.os, snapshot?.ssh.local,
-        ...(snapshot?.firewalls.map(({ backend }) => backend) ?? [])].join(' ').toLowerCase().includes(filter.trim().toLowerCase());
+      (!search || [hostName(host), host.metadata.hostname, host.metadata.group, snapshot?.os, snapshot?.ssh.local,
+        ...(snapshot?.firewalls.map(({ backend }) => backend) ?? [])].join(' ').toLowerCase().includes(search));
   });
   const isBusy = Boolean(busy);
   const refreshTargets = chosen.length ? chosen : hosts;

@@ -1,4 +1,4 @@
-import { checkPolicy, draftOf, insertAt, network, newId, nftPolicy, parseSources, ruleKey, table, validateDraft, verifyInterfaces } from './rules';
+import { checkPolicy, draftOf, insertAt, network, newId, nftPolicy, parseSources, ruleExpression, ruleKey, table, validateDraft, verifyInterfaces } from './rules';
 import { shellQuote, Ssh } from './ssh';
 import { inspectHost, writeAvailability } from './adapters';
 import { iptablesSources } from './adapters/iptables';
@@ -27,6 +27,12 @@ export type Plan = {
   connection: string;
   reset?: boolean;
 };
+
+export class NoMatchingDeleteRules extends Error {
+  constructor(readonly warnings: string[]) {
+    super('На сервере нет совпадающих правил для удаления.');
+  }
+}
 
 const timerSeconds = 180;
 
@@ -241,6 +247,7 @@ export async function planChange(snapshot: Snapshot, change: Change): Promise<Pl
   const beforeById = new Map(before.map((rule) => [rule.id, rule]));
   let after: Rule[];
   const reset = change.kind === 'reset';
+  const missingRules: string[] = [];
   let orderedGroup: ReadonlySet<string> | undefined;
   if (change.kind === 'reset') {
     after = [];
@@ -281,7 +288,12 @@ export async function planChange(snapshot: Snapshot, change: Change): Promise<Pl
       const key = ruleKey(original);
       if (change.equivalent) {
         const match = equivalentRules.get(key);
-        if (!match || removedIds.has(match.id)) throw new Error('Ожидалось одно совпадающее правило. Обновите список правил.');
+        if (!match || removedIds.has(match.id)) {
+          const description = original.direction + ' · ' + ruleExpression(original).slice(0, 600);
+          if (equivalentRules.has(key)) throw new Error('Неоднозначное совпадение для правила «' + description + '».');
+          missingRules.push('На сервере нет эквивалента правила «' + description + '».');
+          continue;
+        }
         removedIds.add(match.id);
       } else {
         const rule = beforeById.get(original.id);
@@ -289,6 +301,7 @@ export async function planChange(snapshot: Snapshot, change: Change): Promise<Pl
         removedIds.add(rule.id);
       }
     }
+    if (missingRules.length && !removedIds.size) throw new NoMatchingDeleteRules(missingRules);
     after = before.filter(({ id }) => !removedIds.has(id));
   } else if (change.kind === 'allowlist') {
     ({ after, orderedGroup } = allowlistRules(change.draft, change.dropOthers, before, snapshot.interfaces));
@@ -337,6 +350,7 @@ export async function planChange(snapshot: Snapshot, change: Change): Promise<Pl
   if (addsDocker && (!dockerFingerprint || !/^[0-9a-f]{64}$/.test(dockerFingerprint))) {
     throw new Error('Нет проверенного снимка опубликованных портов Docker.');
   }
+  warnings.push(...missingRules);
   return { id: newId(), before, after, warnings, fingerprint, dockerFingerprint, connection: [peer, local, port].join(' '), reset };
 }
 

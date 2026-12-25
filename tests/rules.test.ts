@@ -8,7 +8,7 @@ import { iptables, parseIptables } from '../src/adapters/iptables';
 import { inspectHost, parseListeners, writeAvailability } from '../src/adapters';
 import { checkPolicy, draftOf, emptyDraft, insertAt, matchesPort, network, nftPolicy, parsePorts, parseSources, ruleKey, table, validateDraft } from '../src/rules';
 import { createSshScheduler, fleet, shellCommand, Ssh } from '../src/ssh';
-import { planChange, transaction } from '../src/transaction';
+import { NoMatchingDeleteRules, planChange, transaction } from '../src/transaction';
 import type { Rule, Snapshot } from '../src/types';
 import { hostIdentity, uniqueHosts } from '../src/hosts';
 import { parseDockerPorts } from '../src/docker';
@@ -219,6 +219,43 @@ test('Предпросмотр читает свежий firewall и прове�
   assert.ok(!stages.includes('check'));
 });
 
+test('Полная проверка читает сокеты, пока firewall ещё загружается', async () => {
+  let releaseFirewall = () => {};
+  const pendingFirewall = new Promise<void>((resolve) => { releaseFirewall = resolve; });
+  let listenersStarted = false;
+  const ssh = new Ssh({
+    async execHostCommand({ command }) {
+      let stdout = '';
+      if (command.includes('printf "__SSH__')) {
+        stdout = '__SSH__\n192.0.2.12 12345 192.0.2.1 2222\n__OS__\nDebian\n__INTERFACES__\n[]\n__FIREWALLS__\nnft\n';
+      } else if (command.includes('nft -j -a -s list ruleset')) {
+        await pendingFirewall;
+        stdout = '0'.repeat(64) + '\nfull\n{"nftables":[]}';
+      } else if (command.includes('nft -n -s list ruleset')) {
+        stdout = 'full\n';
+      } else if (command.includes('ss -H -l -n -t -u -p -e')) {
+        listenersStarted = true;
+        stdout = 'tcp LISTEN 0 128 192.0.2.1:2222 0.0.0.0:* users:(("sshd",pid=123,fd=3))\n__FWMAN_PS__\n123 root\n';
+      } else {
+        assert.fail('Unexpected SSH command');
+      }
+      return { stdout, stderr: '', exitCode: 0, truncated: false, durationMs: 0 };
+    },
+    async probeHost() {
+      assert.fail('Проверка снимка не должна отдельно проверять SSH');
+    },
+  }, 'lab');
+
+  const pending = inspectHost(ssh);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const readInParallel = listenersStarted;
+  releaseFirewall();
+  const snapshot = await pending;
+  assert.ok(readInParallel);
+  assert.deepEqual(snapshot.listeners.map(({ port, user }) => [port, user]), [['2222', 'root']]);
+  assert.equal(snapshot.firewalls[0].backend, 'nftables');
+});
+
 test('Быстрая проверка сервера определяет наличие службы FWMan', async () => {
   for (const [status, installed] of [['installed', true], ['absent', false], ['', undefined]] as const) {
     const ssh = new Ssh({
@@ -319,24 +356,30 @@ test('Пакетное удаление проверяет все выбранн
   assert.deepEqual(equivalent.after, [managed[0], managed[2], managed[3]]);
 });
 
-test('Удаление нескольких эквивалентных правил проверяет весь набор на каждом сервере', async () => {
+test('Многосерверное удаление пропускает отсутствующие правила и блокирует неоднозначные совпадения', async () => {
   const source = ['443', '8443'].map((ports, index) =>
     validateDraft({ ...emptyDraft, ports }, base.interfaces, String(index + 1).repeat(24)));
   const target = source.map((rule, index) => ({ ...rule, id: String(index + 3).repeat(24) }));
   const retained = validateDraft({ ...emptyDraft, ports: '9443' }, base.interfaces, '5'.repeat(24));
   const snapshot = (managed: Rule[]) => ({ ...base, firewalls: [{ ...base.firewalls[0], managed }] });
   const change = { kind: 'delete' as const, equivalent: true, rules: source };
-  const [matched, missing, ambiguous] = await fleet([
+  const [matched, partial, missing, ambiguous] = await fleet([
     snapshot([target[0], retained, target[1]]),
     snapshot([target[0], retained]),
+    snapshot([retained]),
     snapshot([...target, { ...target[1], id: '6'.repeat(24) }]),
   ], (host) => planChange(host, change));
   assert.equal(matched.status, 'fulfilled');
   assert.deepEqual(matched.value.after, [retained]);
-  for (const result of [missing, ambiguous]) {
-    assert.equal(result.status, 'rejected');
-    assert.match(String(result.reason), /Ожидалось одно совпадающее правило/);
-  }
+  assert.equal(partial.status, 'fulfilled');
+  assert.deepEqual(partial.value.after, [retained]);
+  assert.equal(partial.value.warnings.length, 1);
+  assert.match(partial.value.warnings[0], /нет эквивалента правила.*dport 8443/);
+  assert.equal(missing.status, 'rejected');
+  assert.ok(missing.reason instanceof NoMatchingDeleteRules);
+  assert.equal(missing.reason.warnings.length, 2);
+  assert.equal(ambiguous.status, 'rejected');
+  assert.match(String(ambiguous.reason), /Неоднозначное совпадение.*dport 8443/);
 });
 
 test('Активный legacy и непроверенный iptables блокируют запись при наличии iptables-nft', () => {

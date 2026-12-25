@@ -1,5 +1,5 @@
 import { useTranslation } from './i18n';
-import { useState, type ComponentProps } from 'react';
+import { useMemo, useState, type ComponentProps } from 'react';
 import type { Backup, Backend, Firewall, Host, Rule, Snapshot } from '../types';
 import { DataTable, FwmanServiceState, Notice, Pager, RawText, State, hostName, time } from './parts';
 import { RuleAddMenu } from './ChangePanel';
@@ -146,16 +146,23 @@ function Rules({ firewall, canWrite, busy, showSelection, selectedHostCount, edi
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState(new Set<string>());
   const size = 15;
-  const has = (text: string, value: string) => text.toLowerCase().includes(value.trim().toLowerCase());
   const dockerAction = t('DROP для остальных');
-  const rules = firewall.rules.filter((row) =>
-    (!managedOnly || row.managed) && has(row.chain + ' ' + row.expression, search) && has(row.protocol, protocol) &&
-    matchesPort(row.port, port) && has(row.address, address) &&
-    (has(row.action, action) || (row.managed?.docker && has(dockerAction, action))));
-  if (sort) rules.sort((a, b) => a[sort].localeCompare(b[sort], undefined, { numeric: true }));
+  const rules = useMemo(() => {
+    const [query, protocolQuery, addressQuery, actionQuery] = [search, protocol, address, action]
+      .map((value) => value.trim().toLowerCase());
+    const portQuery = port.trim();
+    const has = (text: string, value: string) => !value || text.toLowerCase().includes(value);
+    const filtered = managedOnly || query || protocolQuery || portQuery || addressQuery || actionQuery
+      ? firewall.rules.filter((row) =>
+        (!managedOnly || row.managed) && (!query || has(row.chain + ' ' + row.expression, query)) &&
+        has(row.protocol, protocolQuery) && (!portQuery || matchesPort(row.port, portQuery)) &&
+        has(row.address, addressQuery) && (has(row.action, actionQuery) || (row.managed?.docker && has(dockerAction, actionQuery))))
+      : firewall.rules;
+    return sort ? [...filtered].sort((a, b) => a[sort].localeCompare(b[sort], undefined, { numeric: true })) : filtered;
+  }, [firewall.rules, managedOnly, search, protocol, port, address, action, dockerAction, sort]);
   const current = Math.min(page, Math.max(0, Math.ceil(rules.length / size) - 1));
   const selectable = canWrite && showSelection;
-  const matching = selectable ? rules.flatMap(({ managed }) => managed ? [managed] : []) : [];
+  const matching = useMemo(() => selectable ? rules.flatMap(({ managed }) => managed ? [managed] : []) : [], [rules, selectable]);
   const selection = matching.filter(({ id }) => selected.has(id));
   const batchUnavailable = selection.some((rule) => rule.docker) ? t('Ограничения Docker удаляются на каждом сервере отдельно.') :
     selectedHostCount === 0 ? t('Отметьте целевые серверы в списке серверов.') : undefined;
@@ -202,8 +209,6 @@ function Rules({ firewall, canWrite, busy, showSelection, selectedHostCount, edi
       headers={[...(showSelection ? [selectable ? selectAll : ''] : []), t('Цепочка / условия'), t('Протокол'), t('Порт'), t('Адрес'), t('Действие'), '']}>
       {rules.slice(current * size, (current + 1) * size).map((row, i) => {
         const managed = row.managed;
-        const position = managed && !managed.docker ? (firewall.managed ?? []).filter((rule) => !rule.docker && rule.direction === managed.direction)
-          .findIndex(({ id }) => id === managed.id) + 1 : 0;
         return <tr key={row.id + '/' + i}>
           {showSelection && <td>{selectable && managed && <input type="checkbox" className="fleet-checkbox"
             aria-label={t('Выбрать правило {number}', { number: current * size + i + 1 })}
@@ -214,7 +219,11 @@ function Rules({ firewall, canWrite, busy, showSelection, selectedHostCount, edi
           <td>{managed?.docker && <small>{t('Разрешённые IP / CIDR')}</small>}{row.address || '—'}</td>
           <td>{managed?.docker ? dockerAction : row.action}</td>
           <td>{canWrite && managed && <div className="actions">
-            <button disabled={busy} onClick={() => edit(managed, String(position))}>{t('Изменить')}</button>
+            <button disabled={busy} onClick={() => {
+              const position = managed.docker ? 0 : (firewall.managed ?? []).filter((rule) =>
+                !rule.docker && rule.direction === managed.direction).findIndex(({ id }) => id === managed.id) + 1;
+              edit(managed, String(position));
+            }}>{t('Изменить')}</button>
             <button disabled={busy} onClick={() => drop([managed], false)}>{t('Удалить')}</button>
             {!managed.docker && <button disabled={busy} onClick={() => drop([managed], true)}>{t('Удалить на выбранных')}</button>}
           </div>}</td>
@@ -231,7 +240,10 @@ function Ports({ snapshot }: { snapshot: Snapshot }) {
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
   const size = 25;
-  const ports = snapshot.listeners.filter((row) => Object.values(row).join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const ports = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return query ? snapshot.listeners.filter((row) => Object.values(row).join(' ').toLowerCase().includes(query)) : snapshot.listeners;
+  }, [search, snapshot.listeners]);
   const current = Math.min(page, Math.max(0, Math.ceil(ports.length / size) - 1));
   return <>
     <div className="filters"><input aria-label={t('Поиск по сокетам')} placeholder={t('Поиск по сокетам')} value={search}

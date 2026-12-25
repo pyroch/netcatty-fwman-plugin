@@ -6,7 +6,7 @@ import type { Plan } from '../transaction';
 import { nftPolicy, ruleExpression } from '../rules';
 import { DataTable, Notice, Pager, RawText, hostName } from './parts';
 
-export type Result = { host: Host; plan?: Plan; error?: string; deadline?: number; result?: string };
+export type Result = { host: Host; plan?: Plan; error?: string; deadline?: number; result?: string; warnings?: string[] };
 
 function RuleWarnings({ warnings }: { warnings: string[] }) {
   const { t } = useTranslation();
@@ -261,11 +261,12 @@ export function ChangePanel({ results, busy, copySource, apply, confirm, cancel,
       </div>
     </header>
     {results.map((item) => {
-      const { host, plan, error, deadline, result } = item;
+      const { host, plan, error, deadline, result, warnings } = item;
       return <div className="change-row" key={host.token}>
         <strong>{hostName(host)}</strong>
         {error && <Notice error>{error}</Notice>}
         {result && <p>{message(result)}</p>}
+        {warnings && <RuleWarnings warnings={warnings} />}
         {!apply && plan && !deadline && !result && <p role="status">{t('Пробное применение…')}</p>}
         {plan && <div key={plan.id}>
           <RuleWarnings warnings={plan.warnings} />

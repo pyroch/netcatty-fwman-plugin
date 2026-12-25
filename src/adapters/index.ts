@@ -32,6 +32,27 @@ export function parseListeners(raw: string, users: Map<string, string>): Listene
   });
 }
 
+async function inspectListeners(ssh: Ssh, issues: string[]): Promise<Listener[]> {
+  const command = 'set -e\nss -H -l -n -t -u -p -e\nprintf "\\n__FWMAN_PS__\\n"\nps -e -o pid=,user:32=';
+  try {
+    const output = await ssh.run(command, true).catch((error) => {
+      issues.push('Привилегированное чтение сокетов: ' + errorText(error));
+      return ssh.run(command);
+    });
+    const [sockets, processes = ''] = output.stdout.split('\n__FWMAN_PS__\n');
+    const users = new Map(processes.trim().split('\n').map((line) => {
+      const [pid, user] = line.trim().split(/\s+/, 2);
+      return [pid, user];
+    }));
+    const listeners = parseListeners(sockets, users);
+    if (output.stderr.trim()) issues.push(errorText(output.stderr.trim()));
+    return listeners;
+  } catch (error) {
+    issues.push('Слушающие сокеты: ' + errorText(error));
+    return [];
+  }
+}
+
 export async function inspectHost(ssh: Ssh, metadataOs = '', view: 'full' | 'summary' | 'write' | 'docker' = 'full'): Promise<Snapshot> {
   const info = await ssh.run([
     'printf "__SSH__\\n%s\\n" "$SSH_CONNECTION"',
@@ -58,7 +79,7 @@ export async function inspectHost(ssh: Ssh, metadataOs = '', view: 'full' | 'sum
     iptables: /^ip(?:6)?tables(?:-nft|-legacy)?-save$/m.test(tools),
   };
   const details = view === 'full';
-  const [firewalls, docker] = await Promise.all([
+  const [firewalls, docker, listeners] = await Promise.all([
     Promise.all(adapters.filter(({ name }) => found[name]).map(async (adapter): Promise<Firewall> => {
       try { return await adapter.read(ssh, interfaces, details); }
       catch (error) {
@@ -68,33 +89,15 @@ export async function inspectHost(ssh: Ssh, metadataOs = '', view: 'full' | 'sum
     (details || view === 'docker') && /^docker$/m.test(tools)
       ? inspectDocker(ssh).then((docker) => ({ docker }), (error) => ({ dockerError: errorText(error) }))
       : {},
+    details ? inspectListeners(ssh, issues) : [],
   ]);
-  const snapshot = {
+  return {
     os: os.trim().replace(/^"|"$/g, '') || metadataOs || '—',
     ssh: { peer, local, port: Number(port) },
-    interfaces, addresses, firewalls, ...docker, issues, at: Date.now(),
+    interfaces, addresses, firewalls, listeners, ...docker, issues, at: Date.now(),
     fwmanServiceInstalled: serviceStatus === 'installed' ? true : serviceStatus === 'absent' ? false : undefined,
+    ...(view === 'summary' ? { detailsPending: true } : {}),
   };
-  if (!details) return { ...snapshot, listeners: [], ...(view === 'summary' ? { detailsPending: true } : {}) };
-
-  let listeners: Listener[] = [];
-  const listenerCommand = 'set -e\nss -H -l -n -t -u -p -e\nprintf "\\n__FWMAN_PS__\\n"\nps -e -o pid=,user:32=';
-  try {
-    let output;
-    try { output = await ssh.run(listenerCommand, true); }
-    catch (error) {
-      issues.push('Привилегированное чтение сокетов: ' + errorText(error));
-      output = await ssh.run(listenerCommand);
-    }
-    const [sockets, processes = ''] = output.stdout.split('\n__FWMAN_PS__\n');
-    const users = new Map(processes.trim().split('\n').map((line) => {
-      const [pid, user] = line.trim().split(/\s+/, 2);
-      return [pid, user];
-    }));
-    listeners = parseListeners(sockets, users);
-    if (output.stderr.trim()) issues.push(errorText(output.stderr.trim()));
-  } catch (error) { issues.push('Слушающие сокеты: ' + errorText(error)); }
-  return { ...snapshot, listeners, at: Date.now() };
 }
 
 export function writeAvailability(snapshot: Snapshot) {
