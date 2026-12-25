@@ -72,6 +72,7 @@ small { display: block; font-size: 11px; }
 .rule-add-menu p { margin: 4px 8px 8px; }
 .pager { justify-content: flex-end; margin-top: 8px; }
 .detail { margin-top: 10px; }
+.server-panel-hidden { display: none; }
 .detail .tabs { margin-bottom: 12px; }
 .backups-panel { display: flex; flex-direction: column; gap: 12px; }
 .backups-panel > .notice { margin: 0; }

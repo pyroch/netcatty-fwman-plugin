@@ -491,7 +491,7 @@ export function Workbench({ context }: { context: PluginContext }) {
             }} /> : <p>{t('Серверы не найдены.')}</p>}
         </> : <p>{t('Выберите сохранённые SSH-хосты из Vault.')}</p>}
       </section>}
-      {mode === 'server' && selectedHost && <div hidden={activePanel}>
+      {mode === 'server' && selectedHost && <div className={activePanel ? 'server-panel-hidden' : undefined}>
         <button className="link" onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('← Все серверы')}</button>
         <Server key={selectedHost.token} host={selectedHost} snapshot={snapshots[selectedHost.token]}
           failure={errors[selectedHost.token]} busy={isBusy} backups={backups.filter(({ host }) => host === hostIdentity(selectedHost))}
