@@ -50,7 +50,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
     </header>
     {addMenu && <RuleAddMenu {...addMenu} anchor="fwman-server-add-actions" busy={busy}
       onAddDocker={canWriteNftables && snapshot?.docker?.ports.length ? addDocker : undefined} />}
-    {failure && <Notice error>{failure}</Notice>}
+    {failure && <Notice tone="error">{failure}</Notice>}
     <nav className="tabs" aria-label={t('Сведения о сервере')}>
       {tabs.map((name) => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{t(name)}</button>)}
     </nav>
@@ -60,7 +60,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
         {firewalls.map((fw) => <option key={fw.backend}>{fw.backend}</option>)}
       </select></label>
       {firewalls.filter((fw) => fw.status !== 'inactive' && fw.iptablesActivity !== 'nft-only').length > 1 &&
-        <Notice>{t('Обнаружено несколько активных или непроверенных механизмов. Их правила могут пересекаться.')}</Notice>}
+        <Notice tone="warning">{t('Обнаружено несколько активных или непроверенных механизмов. Их правила могут пересекаться.')}</Notice>}
     </div>}
     {tab === 'Обзор' && <>
       {snapshot ? <>
@@ -74,11 +74,11 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
             <FwmanServiceState installed={failure ? undefined : snapshot.fwmanServiceInstalled} />
           </dd></div>
         </dl>
-        {writeError && <Notice>{writeError}</Notice>}
-        {snapshot.issues.map((issue, i) => <Notice key={i} error>{issue}</Notice>)}
-        {snapshot.dockerError && <Notice error>{t('Публикации Docker · {detail}', { detail: message(snapshot.dockerError) })}</Notice>}
+        {writeError && <Notice tone="warning">{writeError}</Notice>}
+        {snapshot.issues.map(({ message: issue, tone }, i) => <Notice key={i} tone={tone}>{issue}</Notice>)}
+        {snapshot.dockerError && <Notice tone="error">{t('Публикации Docker · {detail}', { detail: message(snapshot.dockerError) })}</Notice>}
         {firewalls.map((fw) => fw.error &&
-          <Notice key={fw.backend} error>{fw.backend} · {message(fw.error)}</Notice>)}
+          <Notice key={fw.backend} tone="error">{fw.backend} · {message(fw.error)}</Notice>)}
         {visibleFirewalls.map((fw) => <div key={fw.backend}>
           <h3>{t('Политики {backend}', { backend: fw.backend })}</h3>
           <DataTable className="policy-table" headers={[t('Цепочка'), 'Hook', t('Политика'), t('Приоритет')]}>
@@ -92,11 +92,11 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
     </>}
     {tab === 'Правила' && (visibleFirewalls.length ? visibleFirewalls.map((fw) => <section key={fw.backend}>
       {firewalls.length > 1 && <h3>{fw.backend}</h3>}
-      {fw.error && <Notice error>{fw.error}</Notice>}
+      {fw.error && <Notice tone="error">{fw.error}</Notice>}
       {fw.partialRules && <Notice>{fw.backend === 'nftables'
         ? t('Большой набор правил. Показаны правила из таблицы FWMan, а политики сторонних цепочек учтены при проверке.')
         : t('Большой набор правил. Показаны политики и примеры правил из каждой таблицы.')}</Notice>}
-      {writeError && fw.backend === 'nftables' && <Notice>{writeError}</Notice>}
+      {writeError && fw.backend === 'nftables' && <Notice tone="warning">{writeError}</Notice>}
       <Rules firewall={fw} canWrite={canWriteNftables && fw.backend === 'nftables'} busy={busy}
         showSelection={showRuleSelection} selectedHostCount={selectedHostCount} edit={edit} drop={drop} />
     </section>) : <p>{t('Правила пока недоступны.')}</p>)}
@@ -107,8 +107,8 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
       ? <p>{failure ? t('Не удалось прочитать исходную конфигурацию.') : t('Загрузка исходной конфигурации…')}</p>
       : visibleFirewalls.length ? visibleFirewalls.map((fw) => <section key={fw.backend}>
         {firewalls.length > 1 && <h3>{fw.backend}</h3>}
-        {fw.error && <Notice error>{fw.error}</Notice>}
-        {fw.rawError ? <Notice error>{fw.rawError}</Notice> :
+        {fw.error && <Notice tone="error">{fw.error}</Notice>}
+        {fw.rawError ? <Notice tone="error">{fw.rawError}</Notice> :
           fw.partialRaw && <Notice>{t('Показан сокращённый вывод из-за размера конфигурации.')}</Notice>}
         <div className="actions"><button disabled={busy || !fw.raw}
           onClick={() => copy(fw.raw)}>{fw.partialRaw ? t('Копировать показанный вывод') : t('Копировать конфигурацию')}</button></div>
@@ -116,7 +116,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
       </section>) : <p>{t('Конфигурация пока недоступна.')}</p>)}
     {tab === 'Резервные копии' && <div className="backups-panel">
       <div className="actions"><button className="primary" disabled={busy || !canWriteNftables} onClick={backup}>{t('Создать копию правил FWMan')}</button></div>
-      {!canWriteNftables && <Notice>{writeError || t('Для резервного копирования и восстановления нужен доступный для записи nftables.')}</Notice>}
+      {!canWriteNftables && <Notice tone="warning">{writeError || t('Для резервного копирования и восстановления нужен доступный для записи nftables.')}</Notice>}
       <DataTable headers={[t('Создана'), t('Правил'), t('Действия')]}>
         {backups.map((item) => <tr key={item.id}>
           <td>{time(item.at, language)}</td><td>{item.rules.length}</td><td><div className="actions">
@@ -248,7 +248,7 @@ function Ports({ snapshot }: { snapshot: Snapshot }) {
   return <>
     <div className="filters"><input aria-label={t('Поиск по сокетам')} placeholder={t('Поиск по сокетам')} value={search}
       onChange={(event) => { setPage(0); setSearch(event.currentTarget.value); }} /></div>
-    {snapshot.issues.map((issue, i) => <Notice key={i}>{issue}</Notice>)}
+    {snapshot.issues.map(({ message, tone }, i) => <Notice key={i} tone={tone}>{message}</Notice>)}
     <DataTable headers={[t('Протокол'), t('Локальный адрес'), t('Порт'), t('Процесс'), 'PID', t('Пользователь')]}>
       {ports.slice(current * size, (current + 1) * size).map((row, i) =>
         <tr key={i}><td>{row.protocol}</td><td>{row.address}</td><td>{row.port}</td>

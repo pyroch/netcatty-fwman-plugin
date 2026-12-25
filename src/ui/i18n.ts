@@ -38,7 +38,7 @@ const english = {
   'Политики {backend}': '{backend} policies',
   'Политики не обнаружены': 'No policies found',
   'Приоритет': 'Priority',
-  'Предупреждений · {count}': 'Warnings · {count}',
+  'Сообщений · {count}': 'Messages · {count}',
   '{before} → {after} правил FWMan · вся таблица до и после': '{before} → {after} FWMan rules · full table before and after',
   'До': 'Before',
   'После': 'After',

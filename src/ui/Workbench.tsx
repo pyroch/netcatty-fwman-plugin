@@ -30,7 +30,7 @@ export function Workbench({ context }: { context: PluginContext }) {
   const [backgroundChecks, setBackgroundChecks] = useState(0);
   const [refreshing, setRefreshing] = useState<ReadonlySet<string>>(new Set());
   const [warning, setWarning] = useState('');
-  const [temporaryNotice, setTemporaryNotice] = useState<{ text: string }>();
+  const [temporaryNotice, setTemporaryNotice] = useState<{ text: string; tone: 'info' | 'success' }>();
   const [failure, setFailure] = useState('');
   const [mode, setMode] = useState<'fleet' | 'server' | 'history'>('fleet');
   const [editor, setEditor] = useState<Editor>();
@@ -59,8 +59,8 @@ export function Workbench({ context }: { context: PluginContext }) {
     return () => clearTimeout(timer);
   }, [temporaryNotice]);
 
-  function showTemporaryNotice(text: string) {
-    setTemporaryNotice({ text });
+  function showTemporaryNotice(text: string, tone: 'info' | 'success' = 'success') {
+    setTemporaryNotice({ text, tone });
   }
 
   function operation(label: string, work: () => Promise<void>) {
@@ -233,7 +233,7 @@ export function Workbench({ context }: { context: PluginContext }) {
       const item = plans[i];
       if (item.status === 'fulfilled') return { host, plan: item.value };
       if (item.reason instanceof NoMatchingDeleteRules) {
-        return { host, result: item.reason.message, warnings: item.reason.warnings };
+        return { host, result: item.reason.message, notes: item.reason.notes };
       }
       return { host, error: errorText(item.reason) };
     }));
@@ -260,7 +260,7 @@ export function Workbench({ context }: { context: PluginContext }) {
       if (!firewall?.managed) throw new Error('Не удалось прочитать правила FWMan на ' + hostName(source) +
         (firewall?.error ? ' · ' + firewall.error : '.'));
       if (!firewall.managed.length) {
-        showTemporaryNotice('На сервере ' + hostName(source) + ' нет правил FWMan для копирования.');
+        showTemporaryNotice('На сервере ' + hostName(source) + ' нет правил FWMan для копирования.', 'info');
         return;
       }
       const rules = firewall.managed;
@@ -447,9 +447,9 @@ export function Workbench({ context }: { context: PluginContext }) {
       {activity && <span className="activity" role="status">{message(activity)}</span>}
     </header>
     <div className="content">
-      {failure && <Notice error onDismiss={() => setFailure('')}>{failure}</Notice>}
-      {warning && <Notice onDismiss={() => setWarning('')}>{warning}</Notice>}
-      {temporaryNotice && <Notice onDismiss={() => setTemporaryNotice(undefined)}>{temporaryNotice.text}</Notice>}
+      {failure && <Notice tone="error" onDismiss={() => setFailure('')}>{failure}</Notice>}
+      {warning && <Notice tone="warning" onDismiss={() => setWarning('')}>{warning}</Notice>}
+      {temporaryNotice && <Notice tone={temporaryNotice.tone} onDismiss={() => setTemporaryNotice(undefined)}>{temporaryNotice.text}</Notice>}
       {results && <ChangePanel results={results} busy={isBusy} copySource={copySource} apply={preview ? startTrial : undefined}
         confirm={(targets) => finish(targets, true)} cancel={(targets) => finish(targets, false)}
         close={() => setResults(undefined)} />}

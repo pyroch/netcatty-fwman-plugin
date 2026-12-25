@@ -1,4 +1,8 @@
 .fwman {
+  --plugin-neutral: 0 0% 52%;
+  --plugin-warning: 35 88% 43%;
+  --plugin-error: 4 65% 53%;
+  --plugin-success: 148 58% 46%;
   background: hsl(var(--background));
   color: hsl(var(--foreground));
   height: 100%;
@@ -130,14 +134,16 @@ button.danger:hover:not(:disabled) { background: hsl(4 68% 33%); }
 }
 .notice {
   border: 1px solid hsl(var(--border));
-  border-left: 3px solid hsl(var(--primary));
+  border-left: 3px solid hsl(var(--plugin-neutral));
   background: hsl(var(--muted));
   border-radius: 6px;
   padding: 7px 10px;
   margin: 7px 0;
   overflow-wrap: anywhere;
 }
-.notice.error { border-left-color: hsl(4 65% 53%); }
+.notice.warning { border-left-color: hsl(var(--plugin-warning)); }
+.notice.error { border-left-color: hsl(var(--plugin-error)); }
+.notice.success { border-left-color: hsl(var(--plugin-success)); }
 .notice.dismissible {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -202,9 +208,9 @@ code { white-space: pre-wrap; overflow-wrap: anywhere; }
   vertical-align: middle;
   forced-color-adjust: none;
 }
-.status-dot.active { background: hsl(148 58% 46%); }
-.status-dot.inactive { background: hsl(0 0% 52%); }
-.status-dot.unknown { background: hsl(35 88% 49%); }
+.status-dot.active { background: hsl(var(--plugin-success)); }
+.status-dot.inactive { background: hsl(var(--plugin-neutral)); }
+.status-dot.unknown { background: hsl(var(--plugin-warning)); }
 .ssh-error {
   font-size: 11px;
   white-space: nowrap;
@@ -212,7 +218,7 @@ code { white-space: pre-wrap; overflow-wrap: anywhere; }
   padding: 1px 5px;
   color: hsl(var(--foreground));
   background: hsl(var(--muted));
-  border-left: 2px solid hsl(36 69% 46%);
+  border-left: 2px solid hsl(var(--plugin-error));
 }
 .overview, .form-grid, .compare-grid {
   display: grid;

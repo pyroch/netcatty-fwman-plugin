@@ -6,7 +6,7 @@ import { errorText } from '../ssh';
 import { inspectDocker } from '../docker';
 import { unitPath } from '../persistence';
 import type { Ssh } from '../ssh';
-import type { Backend, Firewall, Listener, Snapshot } from '../types';
+import type { Backend, Firewall, Listener, Snapshot, SnapshotIssue } from '../types';
 
 interface Adapter {
   name: Backend;
@@ -32,11 +32,11 @@ export function parseListeners(raw: string, users: Map<string, string>): Listene
   });
 }
 
-async function inspectListeners(ssh: Ssh, issues: string[]): Promise<Listener[]> {
+async function inspectListeners(ssh: Ssh, issues: SnapshotIssue[]): Promise<Listener[]> {
   const command = 'set -e\nss -H -l -n -t -u -p -e\nprintf "\\n__FWMAN_PS__\\n"\nps -e -o pid=,user:32=';
   try {
     const output = await ssh.run(command, true).catch((error) => {
-      issues.push('Привилегированное чтение сокетов: ' + errorText(error));
+      issues.push({ message: 'Привилегированное чтение сокетов: ' + errorText(error), tone: 'warning' });
       return ssh.run(command);
     });
     const [sockets, processes = ''] = output.stdout.split('\n__FWMAN_PS__\n');
@@ -45,10 +45,10 @@ async function inspectListeners(ssh: Ssh, issues: string[]): Promise<Listener[]>
       return [pid, user];
     }));
     const listeners = parseListeners(sockets, users);
-    if (output.stderr.trim()) issues.push(errorText(output.stderr.trim()));
+    if (output.stderr.trim()) issues.push({ message: errorText(output.stderr.trim()), tone: 'warning' });
     return listeners;
   } catch (error) {
-    issues.push('Слушающие сокеты: ' + errorText(error));
+    issues.push({ message: 'Слушающие сокеты: ' + errorText(error), tone: 'error' });
     return [];
   }
 }
@@ -68,7 +68,7 @@ export async function inspectHost(ssh: Ssh, metadataOs = '', view: 'full' | 'sum
     info.stdout.split(/^__(?:SSH|OS|INTERFACES|FIREWALLS|FWMAN_SERVICE)__\n/m);
   const serviceStatus = service.trim();
   const [peer = '', , local = '', port = ''] = connection.trim().split(/\s+/);
-  const issues = info.stderr.trim() ? [errorText(info.stderr.trim())] : [];
+  const issues: SnapshotIssue[] = info.stderr.trim() ? [{ message: errorText(info.stderr.trim()), tone: 'warning' }] : [];
   const links: { ifname: string; addr_info?: { local: string; prefixlen: number }[] }[] = network.trim()
     ? JSON.parse(network) : [];
   const interfaces = links.map(({ ifname }) => ifname);

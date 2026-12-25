@@ -22,6 +22,7 @@ export type Plan = {
   before: Rule[];
   after: Rule[];
   warnings: string[];
+  notes: string[];
   fingerprint: string;
   dockerFingerprint?: string;
   connection: string;
@@ -29,7 +30,7 @@ export type Plan = {
 };
 
 export class NoMatchingDeleteRules extends Error {
-  constructor(readonly warnings: string[]) {
+  constructor(readonly notes: string[]) {
     super('На сервере нет совпадающих правил для удаления.');
   }
 }
@@ -335,13 +336,14 @@ export async function planChange(snapshot: Snapshot, change: Change): Promise<Pl
   const editCandidates = change.kind === 'edit' ? after.filter(({ id }) => id === change.original.id) : [];
   const moved = orderedGroup ? after.filter(({ id }, index) => orderedGroup.has(id) && before[index]?.id !== id) : [];
   const warnings = checkPolicy(after, snapshot, [...changed, ...removed, ...editCandidates, ...moved], orderedGroup);
+  const notes: string[] = [];
   if (reset) warnings.push('Сброс удалит все правила FWMan. Порты, которые они ограничивали, могут стать доступны. При сохранении будут удалены конфигурация и служба загрузки FWMan.');
   const addsDocker = changed.some((rule) => rule.docker);
   if (addsDocker) {
-    warnings.push('Docker продолжит проверять разрешённые источники. Остальные источники будут заблокированы на выбранном интерфейсе для всех семейств, в которых опубликован порт.');
+    notes.push('Docker продолжит проверять разрешённые источники. Остальные источники будут заблокированы на выбранном интерфейсе для всех семейств, в которых опубликован порт.');
   } else if (foreignForwardOrNat && snapshot.firewalls.some(({ iptablesActivity }) => iptablesActivity === 'nft-only') &&
     !removed.some((rule) => rule.docker)) {
-    warnings.push('Правила применятся к трафику хоста. Транзит к опубликованным портам Docker обрабатывают цепочки Docker.');
+    notes.push('Правила применятся к трафику хоста. Транзит к опубликованным портам Docker обрабатывают цепочки Docker.');
   }
   const { fingerprint } = firewall;
   if (!fingerprint || !/^[0-9a-f]{64}$/.test(fingerprint)) throw new Error('Нет проверенного снимка nftables. Синхронизируйте сервер.');
@@ -350,8 +352,8 @@ export async function planChange(snapshot: Snapshot, change: Change): Promise<Pl
   if (addsDocker && (!dockerFingerprint || !/^[0-9a-f]{64}$/.test(dockerFingerprint))) {
     throw new Error('Нет проверенного снимка опубликованных портов Docker.');
   }
-  warnings.push(...missingRules);
-  return { id: newId(), before, after, warnings, fingerprint, dockerFingerprint, connection: [peer, local, port].join(' '), reset };
+  notes.push(...missingRules);
+  return { id: newId(), before, after, warnings, notes, fingerprint, dockerFingerprint, connection: [peer, local, port].join(' '), reset };
 }
 
 async function checkCandidate(ssh: Ssh, plan: Plan) {

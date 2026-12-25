@@ -6,17 +6,21 @@ import type { Plan } from '../transaction';
 import { nftPolicy, ruleExpression } from '../rules';
 import { DataTable, Notice, Pager, RawText, hostName } from './parts';
 
-export type Result = { host: Host; plan?: Plan; error?: string; deadline?: number; result?: string; warnings?: string[] };
+export type Result = { host: Host; plan?: Plan; error?: string; deadline?: number; result?: string; notes?: string[] };
 
-function RuleWarnings({ warnings }: { warnings: string[] }) {
+function RuleMessages({ warnings = [], notes = [] }: { warnings?: string[]; notes?: string[] }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(0);
   const size = 8;
-  const current = Math.min(page, Math.max(0, Math.ceil(warnings.length / size) - 1));
+  const messages = [
+    ...warnings.map((text) => ({ tone: 'warning' as const, text })),
+    ...notes.map((text) => ({ tone: 'info' as const, text })),
+  ];
+  const current = Math.min(page, Math.max(0, Math.ceil(messages.length / size) - 1));
   return <>
-    {warnings.length > size && <p>{t('Предупреждений · {count}', { count: warnings.length })}</p>}
-    {warnings.slice(current * size, (current + 1) * size).map((warning) => <Notice key={warning}>{warning}</Notice>)}
-    <Pager count={warnings.length} page={current} setPage={setPage} size={size} />
+    {messages.length > size && <p>{t('Сообщений · {count}', { count: messages.length })}</p>}
+    {messages.slice(current * size, (current + 1) * size).map(({ tone, text }) => <Notice key={text} tone={tone}>{text}</Notice>)}
+    <Pager count={messages.length} page={current} setPage={setPage} size={size} />
   </>;
 }
 
@@ -261,15 +265,15 @@ export function ChangePanel({ results, busy, copySource, apply, confirm, cancel,
       </div>
     </header>
     {results.map((item) => {
-      const { host, plan, error, deadline, result, warnings } = item;
+      const { host, plan, error, deadline, result, notes } = item;
       return <div className="change-row" key={host.token}>
         <strong>{hostName(host)}</strong>
-        {error && <Notice error>{error}</Notice>}
-        {result && <p>{message(result)}</p>}
-        {warnings && <RuleWarnings warnings={warnings} />}
+        {error && <Notice tone="error">{error}</Notice>}
+        {result && (error ? <p>{message(result)}</p> : <Notice tone={plan ? 'success' : 'info'}>{result}</Notice>)}
+        {notes && <RuleMessages notes={notes} />}
         {!apply && plan && !deadline && !result && <p role="status">{t('Пробное применение…')}</p>}
         {plan && <div key={plan.id}>
-          <RuleWarnings warnings={plan.warnings} />
+          <RuleMessages warnings={plan.warnings} notes={plan.notes} />
           {apply && <RulePreview plan={plan} />}
         </div>}
         {deadline && !result && <div className="actions">

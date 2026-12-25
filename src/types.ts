@@ -62,6 +62,7 @@ export type Listener = {
   user: string;
 };
 export type Host = { token: string; metadata: VaultHostMetadata };
+export type SnapshotIssue = { message: string; tone: 'warning' | 'error' };
 export type Snapshot = {
   os: string;
   ssh: { peer: string; local: string; port: number };
@@ -73,7 +74,7 @@ export type Snapshot = {
   fwmanServiceInstalled?: boolean;
   docker?: { ports: DockerPort[]; fingerprint: string };
   dockerError?: string;
-  issues: string[];
+  issues: SnapshotIssue[];
   at: number;
 };
 

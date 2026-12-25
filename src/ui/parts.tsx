@@ -12,13 +12,13 @@ export function fwmanRuleCount(snapshot: Snapshot | undefined, failure?: string)
   return snapshot?.firewalls.find(({ backend }) => backend === 'nftables')?.managed?.length;
 }
 
-export function Notice({ children, error = false, onDismiss }: {
-  children: ReactNode; error?: boolean; onDismiss?: () => void;
+export function Notice({ children, tone = 'info', onDismiss }: {
+  children: ReactNode; tone?: 'info' | 'warning' | 'error' | 'success'; onDismiss?: () => void;
 }) {
   const { message, t } = useTranslation();
   const content = typeof children === 'string' ? message(children) : children;
-  const role = error ? 'alert' : 'status';
-  return <div className={'notice' + (error ? ' error' : '') + (onDismiss ? ' dismissible' : '')}
+  const role = tone === 'error' ? 'alert' : 'status';
+  return <div className={'notice ' + tone + (onDismiss ? ' dismissible' : '')}
     role={onDismiss ? undefined : role}>
     {onDismiss ? <>
       <span role={role}>{content}</span>
