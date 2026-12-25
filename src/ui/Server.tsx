@@ -79,7 +79,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
           <Notice key={fw.backend} error>{fw.backend} · {message(fw.error)}</Notice>)}
         {visibleFirewalls.map((fw) => <div key={fw.backend}>
           <h3>{t('Политики {backend}', { backend: fw.backend })}</h3>
-          <DataTable headers={[t('Цепочка'), 'Hook', t('Политика'), t('Приоритет')]}>
+          <DataTable className="policy-table" headers={[t('Цепочка'), 'Hook', t('Политика'), t('Приоритет')]}>
             {fw.policies.slice(0, 100).map((policy, i) =>
               <tr key={i}><td>{policy.chain}</td><td>{policy.hook}</td><td>{policy.policy}</td><td>{policy.priority ?? '—'}</td></tr>)}
             {!fw.policies.length && <tr><td colSpan={4}>{t('Политики не обнаружены')}</td></tr>}
@@ -168,7 +168,7 @@ function Rules({ firewall, canWrite, busy, edit, drop }: {
       {firewall.backend === 'nftables' && <label><input type="checkbox" checked={managedOnly}
         onChange={(event) => { setPage(0); setManagedOnly(event.currentTarget.checked); }} /> {t('Правила FWMan')}</label>}
     </div>
-    <DataTable headers={[t('Цепочка / условия'), t('Протокол'), t('Порт'), t('Адрес'), t('Действие'), '']}>
+    <DataTable className="rules-table" headers={[t('Цепочка / условия'), t('Протокол'), t('Порт'), t('Адрес'), t('Действие'), '']}>
       {rules.slice(current * size, (current + 1) * size).map((row, i) => {
         const managed = row.managed;
         const position = managed && !managed.docker ? (firewall.managed ?? []).filter((rule) => !rule.docker && rule.direction === managed.direction)
