@@ -1,0 +1,38 @@
+{
+  "manifestVersion": 1,
+  "id": "io.github.fwman",
+  "name": "fwman",
+  "displayName": { "en": "FWMan", "ru": "FWMan" },
+  "description": {
+    "en": "Linux firewall inspection and managed nftables rules over Vault SSH.",
+    "ru": "Диагностика Linux firewall и управление правилами nftables через Vault SSH."
+  },
+  "version": "0.1.50",
+  "publisher": "FWMan",
+  "license": "GPL-3.0-or-later",
+  "engines": { "netcatty": ">=1.2.4", "api": ">=0.1.0-internal.1 <0.2.0" },
+  "features": {
+    "required": ["views.host-drawn", "views.vault-pages", "vault.host-actions",
+      "vault.host-exec", "vault.host-probe", "host.interactions"]
+  },
+  "main": { "browser": "browser.js" },
+  "activationEvents": ["onView:io.github.fwman.page"],
+  "permissions": {
+    "required": ["views"],
+    "optional": [
+      "storage",
+      { "permission": "vault.metadata", "resources": ["*"], "reason": "Pick and resolve saved SSH hosts." },
+      { "permission": "vault.hostExec", "resources": ["*"], "reason": "Read Linux firewall state and apply confirmed FWMan-owned nftables transactions." },
+      { "permission": "ui.interact", "resources": ["*"], "reason": "Confirm firewall transactions and save diagnostic reports." },
+      { "permission": "clipboard.write", "resources": ["*"], "reason": "Copy a firewall configuration or comparison when requested." }
+    ]
+  },
+  "contributes": {
+    "views": [{
+      "id": "io.github.fwman.page",
+      "title": { "en": "Firewall", "ru": "Файрвол" },
+      "icon": { "kind": "theme", "name": "shield" },
+      "location": "vault-page"
+    }]
+  }
+}
