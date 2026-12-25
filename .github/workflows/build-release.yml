@@ -1,0 +1,103 @@
+name: Build and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.package.outputs.tag }}
+      filename: ${{ steps.package.outputs.filename }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build and validate the package
+        id: package
+        shell: bash
+        run: |
+          npm run pack
+          node <<'NODE'
+          const { appendFileSync } = require('node:fs');
+          const manifest = require('./dist/package/netcatty.plugin.json');
+          const pkg = require('./package.json');
+          const lock = require('./package-lock.json');
+          if ([pkg, lock, lock.packages['']].some(({ version }) => version !== manifest.version)) {
+            throw new Error('The manifest, package.json, and package-lock.json versions must match.');
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT,
+            `tag=v${manifest.version}\nfilename=${manifest.name}-${manifest.version}.ncpkg\n`);
+          NODE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fwman-package
+          path: |
+            dist/${{ steps.package.outputs.filename }}
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ needs.build.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: fwman-package
+          path: dist
+      - name: Publish the version to GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          PACKAGE_NAME: ${{ needs.build.outputs.filename }}
+        working-directory: dist
+        run: |
+          sha256sum --check SHA256SUMS
+          if release=$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish); then
+            if [[ $(jq -r '.isDraft' <<< "$release") == false ]]; then
+              echo "Release $RELEASE_TAG is already published."
+              exit 0
+            fi
+            if [[ $(jq -r '.targetCommitish' <<< "$release") != "$GITHUB_SHA" ]]; then
+              echo "Draft $RELEASE_TAG belongs to a different commit." >&2
+              exit 1
+            fi
+          else
+            release=''
+          fi
+
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$RELEASE_TAG" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$RELEASE_TAG" <<< "$refs"; then
+            tagged_commit=$(gh api "repos/$GH_REPO/commits/tags/$RELEASE_TAG" --jq '.sha')
+            if [[ "$tagged_commit" != "$GITHUB_SHA" ]]; then
+              echo "Tag $RELEASE_TAG points to a different commit." >&2
+              exit 1
+            fi
+          fi
+
+          if [[ -z "$release" ]]; then
+            gh release create "$RELEASE_TAG" --draft --target "$GITHUB_SHA" \
+              --title "FWMan $RELEASE_TAG" --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" "$PACKAGE_NAME" SHA256SUMS --clobber
+          gh release edit "$RELEASE_TAG" --draft=false

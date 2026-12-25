@@ -74,6 +74,10 @@ npm run pack
 
 `npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.64.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
 
+### GitHub Actions
+
+Pull requests into `main` and pushes to `main` run the tests and upload the validated package and checksums as a workflow artifact. A successful push to `main` also publishes those files to GitHub Releases once per version, with a `v<version>` tag on the built commit. For a new release, update the version in `netcatty.plugin.json`, `package.json`, and `package-lock.json` before pushing.
+
 ### Debian integration lab
 
 `tests/debian-lab.ts` exercises SSH inspection and real firewall transactions in a disposable Debian 13 VM. It expects a `fwman` user with non-interactive sudo, an SSH port forwarded to local loopback, and a clean FWMan configuration. Use a dedicated test key and known-hosts file for the VM.
