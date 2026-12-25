@@ -302,6 +302,23 @@ test('Можно скопировать выбранные правила, ис�
   assert.deepEqual(plan.after.map(ruleKey), selected.map(ruleKey));
 });
 
+test('Пакетное удаление проверяет все выбранные правила и сохраняет порядок остальных', async () => {
+  const managed = ['443', '8443', '9443', '10443'].map((ports, index) =>
+    validateDraft({ ...emptyDraft, ports }, base.interfaces, String(index + 1).repeat(24)));
+  const snapshot = { ...base, firewalls: [{ ...base.firewalls[0], managed }] };
+  const change = { kind: 'delete' as const, equivalent: false, rules: [managed[2], managed[0]] };
+  const plan = await planChange(snapshot, change);
+  assert.deepEqual(plan.before, managed);
+  assert.deepEqual(plan.after, [managed[1], managed[3]]);
+  assert.equal(plan.reset, false);
+  await assert.rejects(planChange(snapshot, { ...change, rules: [managed[2], { ...managed[0], action: 'drop' }] }),
+    /Правило было изменено/);
+  await assert.rejects(planChange(snapshot, { ...change, rules: [...change.rules, { ...managed[0], id: '5'.repeat(24) }] }),
+    /Правило было изменено/);
+  const equivalent = await planChange(snapshot, { ...change, equivalent: true, rules: [{ ...managed[1], id: '5'.repeat(24) }] });
+  assert.deepEqual(equivalent.after, [managed[0], managed[2], managed[3]]);
+});
+
 test('Активный legacy и непроверенный iptables блокируют запись при наличии iptables-nft', () => {
   const nft = parseIptables(dockerIptables);
   const variants = [

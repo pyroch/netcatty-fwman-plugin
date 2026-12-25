@@ -184,6 +184,8 @@ th { font-size: 11px; background: hsl(var(--muted)); white-space: nowrap; }
 .policy-table, .rules-table { table-layout: fixed; }
 .policy-table th, .rules-table th { white-space: normal; overflow-wrap: anywhere; }
 .rules-table { min-width: 660px; }
+.selectable-rules-table th:first-child, .selectable-rules-table td:first-child { width: 26px; padding-inline: 5px; }
+.selectable-rules-table .fleet-checkbox { margin-inline: auto; }
 tr:last-child td { border-bottom: 0; }
 td { overflow-wrap: anywhere; }
 td details { max-width: 430px; }

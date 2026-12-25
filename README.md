@@ -7,7 +7,7 @@ An agentless firewall workbench for Linux hosts saved in [Netcatty](https://gith
 Use Netcatty 1.2.4 or newer with plugin API `>=0.1.0-internal.1 <0.2.0`, as declared in the [plugin manifest](netcatty.plugin.json).
 
 1. [Build the package from source](#build-test-and-package).
-2. In Netcatty 1.2.4, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.1.65.ncpkg`.
+2. In Netcatty 1.2.4, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.1.66.ncpkg`.
 3. Review the requested permissions and enable **FWMan**.
 4. Open **Vault → Extensions → Firewall**, click **Select from Vault**, and pick your saved Linux SSH hosts. For a new host, establish trust in its SSH host key through a regular Vault connection first.
 
@@ -55,6 +55,10 @@ On the server page, open **Add rule → Restrict Docker port**, select the TCP o
 
 FWMan matches the published host address, protocol, and host port before DNAT. For a publication such as `1242:8080`, the rule matches `1242`. Sources outside the allowlist are dropped on the selected interface. On a dual-stack publication, include sources from both address families when both should retain access. Allowed traffic continues through Docker's filtering. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/).
 
+### Delete selected rules
+
+On a server, open **Rules → Backend → nftables** and select the FWMan rules to delete. The checkbox in the header selects all matching FWMan rules across pages. Choose **Delete selected rules** to review and apply the deletions together through the usual trial and confirmation.
+
 ### Reset managed rules
 
 Choose **Reset FWMan rules** on a host, or **Reset rules on selected servers** for multiple hosts. The trial removes `inet fwman` temporarily, which can expose ports previously restricted by FWMan. Rollback restores the table. Confirming the reset removes the saved rules and FWMan's boot configuration. FWMan stops the reset when it detects an existing include of its config or local modifications to its service.
@@ -72,7 +76,7 @@ npm test
 npm run pack
 ```
 
-`npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.65.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
+`npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.66.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
 
 ### GitHub Actions
 

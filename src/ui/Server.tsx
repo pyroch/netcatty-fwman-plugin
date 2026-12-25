@@ -15,7 +15,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
   refresh: () => void; refreshing: boolean; remove: () => void; edit: (rule: Rule, position: string) => void;
   reset: () => void;
   addDocker: () => void;
-  drop: (rule: Rule, batch: boolean) => void; backup: () => void; restore: (backup: Backup) => void;
+  drop: (rules: Rule[], batch: boolean) => void; backup: () => void; restore: (backup: Backup) => void;
   deleteBackup: (backup: Backup) => void;
   copy: (text: string) => void;
   addMenu?: Pick<ComponentProps<typeof RuleAddMenu>, 'sources' | 'onClose' | 'onCreate' | 'onCopy'>;
@@ -35,6 +35,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
     catch (error) { writeError = (error as Error).message; }
   }
   const canWriteNftables = Boolean(snapshot && !failure && !writeError);
+  const showRuleSelection = canWriteNftables && visibleFirewalls.some((fw) => fw.backend === 'nftables' && fw.managed?.length);
   return <section className="detail">
     <header className="section-head">
       <div><h2>{hostName(host)}</h2><p>{host.metadata.hostname} · {snapshot?.os || host.metadata.os || t('ОС не определена')}</p></div>
@@ -96,7 +97,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
         : t('Большой набор правил. Показаны политики и примеры правил из каждой таблицы.')}</Notice>}
       {writeError && fw.backend === 'nftables' && <Notice>{writeError}</Notice>}
       <Rules firewall={fw} canWrite={canWriteNftables && fw.backend === 'nftables'} busy={busy}
-        edit={edit} drop={drop} />
+        showSelection={showRuleSelection} edit={edit} drop={drop} />
     </section>) : <p>{t('Правила пока недоступны.')}</p>)}
     {tab === 'Слушающие порты' && (snapshot?.detailsPending
       ? <p>{failure ? t('Не удалось прочитать сокеты.') : t('Загрузка сокетов…')}</p>
@@ -129,9 +130,9 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
   </section>;
 }
 
-function Rules({ firewall, canWrite, busy, edit, drop }: {
-  firewall: Firewall; canWrite: boolean; busy: boolean; edit: (rule: Rule, position: string) => void;
-  drop: (rule: Rule, batch: boolean) => void;
+function Rules({ firewall, canWrite, busy, showSelection, edit, drop }: {
+  firewall: Firewall; canWrite: boolean; busy: boolean; showSelection: boolean; edit: (rule: Rule, position: string) => void;
+  drop: (rules: Rule[], batch: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
@@ -142,6 +143,7 @@ function Rules({ firewall, canWrite, busy, edit, drop }: {
   const [sort, setSort] = useState<'chain' | 'protocol' | 'port' | 'action' | ''>('');
   const [managedOnly, setManagedOnly] = useState(false);
   const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState(new Set<string>());
   const size = 15;
   const has = (text: string, value: string) => text.toLowerCase().includes(value.trim().toLowerCase());
   const dockerAction = t('DROP для остальных');
@@ -151,9 +153,25 @@ function Rules({ firewall, canWrite, busy, edit, drop }: {
     (has(row.action, action) || (row.managed?.docker && has(dockerAction, action))));
   if (sort) rules.sort((a, b) => a[sort].localeCompare(b[sort], undefined, { numeric: true }));
   const current = Math.min(page, Math.max(0, Math.ceil(rules.length / size) - 1));
+  const selectable = canWrite && showSelection;
+  const matching = selectable ? rules.flatMap(({ managed }) => managed ? [managed] : []) : [];
+  const selection = matching.filter(({ id }) => selected.has(id));
+  const allChecked = matching.length > 0 && selection.length === matching.length;
+  function select(items: Rule[], checked: boolean) {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      for (const { id } of items) {
+        if (checked) next.add(id); else next.delete(id);
+      }
+      return next;
+    });
+  }
+  const selectAll = <input type="checkbox" className="fleet-checkbox" aria-label={t('Выбрать все найденные правила')}
+    checked={allChecked} aria-checked={selection.length > 0 && !allChecked ? 'mixed' : allChecked}
+    disabled={busy || !matching.length} onChange={(event) => select(matching, event.currentTarget.checked)} />;
   const field = (label: string, value: string, change: (text: string) => void) =>
     <input aria-label={label} placeholder={label} value={value}
-      onChange={(event) => { setPage(0); change(event.currentTarget.value); }} />;
+      onChange={(event) => { setPage(0); setSelected(new Set()); change(event.currentTarget.value); }} />;
   return <>
     <div className="filters">
       {field(t('Поиск по правилам'), search, setSearch)}
@@ -167,25 +185,33 @@ function Rules({ firewall, canWrite, busy, edit, drop }: {
       </select></label>
       {firewall.backend === 'nftables' && <label><input type="checkbox" checked={managedOnly}
         onChange={(event) => { setPage(0); setManagedOnly(event.currentTarget.checked); }} /> {t('Правила FWMan')}</label>}
+      {selectable && <button className="danger" disabled={busy || !selection.length} onClick={() => drop(selection, false)}>
+        {t('Удалить выбранные правила ({count})', { count: selection.length })}
+      </button>}
     </div>
-    <DataTable className="rules-table" headers={[t('Цепочка / условия'), t('Протокол'), t('Порт'), t('Адрес'), t('Действие'), '']}>
+    <DataTable className={showSelection ? 'rules-table selectable-rules-table' : 'rules-table'}
+      headers={[...(showSelection ? [selectable ? selectAll : ''] : []), t('Цепочка / условия'), t('Протокол'), t('Порт'), t('Адрес'), t('Действие'), '']}>
       {rules.slice(current * size, (current + 1) * size).map((row, i) => {
         const managed = row.managed;
         const position = managed && !managed.docker ? (firewall.managed ?? []).filter((rule) => !rule.docker && rule.direction === managed.direction)
           .findIndex(({ id }) => id === managed.id) + 1 : 0;
         return <tr key={row.id + '/' + i}>
+          {showSelection && <td>{selectable && managed && <input type="checkbox" className="fleet-checkbox"
+            aria-label={t('Выбрать правило {number}', { number: current * size + i + 1 })}
+            checked={selected.has(managed.id)} disabled={busy}
+            onChange={(event) => select([managed], event.currentTarget.checked)} />}</td>}
           <td>{row.chain}<details><summary>{managed?.comment || t('Условия')}</summary><code>{row.expression.slice(0, 1600)}</code></details></td>
           <td>{row.protocol || '—'}</td><td>{row.port || '—'}</td>
           <td>{managed?.docker && <small>{t('Разрешённые IP / CIDR')}</small>}{row.address || '—'}</td>
           <td>{managed?.docker ? dockerAction : row.action}</td>
           <td>{canWrite && managed && <div className="actions">
             <button disabled={busy} onClick={() => edit(managed, String(position))}>{t('Изменить')}</button>
-            <button disabled={busy} onClick={() => drop(managed, false)}>{t('Удалить')}</button>
-            {!managed.docker && <button disabled={busy} onClick={() => drop(managed, true)}>{t('Удалить на выбранных')}</button>}
+            <button disabled={busy} onClick={() => drop([managed], false)}>{t('Удалить')}</button>
+            {!managed.docker && <button disabled={busy} onClick={() => drop([managed], true)}>{t('Удалить на выбранных')}</button>}
           </div>}</td>
         </tr>;
       })}
-      {!rules.length && <tr><td colSpan={6}>{t('Правила не найдены')}</td></tr>}
+      {!rules.length && <tr><td colSpan={showSelection ? 7 : 6}>{t('Правила не найдены')}</td></tr>}
     </DataTable>
     <Pager count={rules.length} page={current} size={size} setPage={setPage} />
   </>;

@@ -491,7 +491,7 @@ export function Workbench({ context }: { context: PluginContext }) {
             }} /> : <p>{t('Серверы не найдены.')}</p>}
         </> : <p>{t('Выберите сохранённые SSH-хосты из Vault.')}</p>}
       </section>}
-      {!activePanel && mode === 'server' && selectedHost && <>
+      {mode === 'server' && selectedHost && <div hidden={activePanel}>
         <button className="link" onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('← Все серверы')}</button>
         <Server key={selectedHost.token} host={selectedHost} snapshot={snapshots[selectedHost.token]}
           failure={errors[selectedHost.token]} busy={isBusy} backups={backups.filter(({ host }) => host === hostIdentity(selectedHost))}
@@ -506,11 +506,11 @@ export function Workbench({ context }: { context: PluginContext }) {
           reset={() => prepare([selectedHost], { kind: 'reset' })}
           addDocker={() => openEditor([selectedHost], emptyDraft, undefined, true)}
           edit={(rule, position) => openEditor([selectedHost], draftOf(rule, position), rule)}
-          drop={(rule, batch) => prepare(batch ? chosen : [selectedHost], { kind: 'delete', original: rule, equivalent: batch })}
+          drop={(rules, batch) => prepare(batch ? chosen : [selectedHost], { kind: 'delete', rules, equivalent: batch })}
           backup={() => backup(selectedHost)} restore={(item) => prepare([selectedHost], { kind: 'restore', rules: item.rules })}
           deleteBackup={(item) => deleteBackup(selectedHost, item)}
           copy={copy} />
-      </>}
+      </div>}
       {!activePanel && mode === 'history' && <section>
         <header className="section-head"><h2>{t('История операций')}</h2></header>
         <DataTable headers={[t('Время'), t('Сервер'), t('Результат')]}>

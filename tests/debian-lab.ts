@@ -94,7 +94,7 @@ assert.deepEqual(current(await read()), [original]);
 console.log('PASS edit, dual-stack ICMP and manual rollback');
 
 if (flags.includes('--watchdog')) {
-  const trial = await planChange(await read(), { kind: 'delete', original, equivalent: false });
+  const trial = await planChange(await read(), { kind: 'delete', rules: [original], equivalent: false });
   const sockets = new Set<Socket>();
   const relay = createServer((client) => {
     const guest = createConnection({ port, host: '127.0.0.1' });
@@ -148,7 +148,7 @@ if (flags.includes('--reboot')) {
   console.log('PASS rules reload after reboot');
 }
 
-const deletion = await planChange(await read(), { kind: 'delete', original, equivalent: true });
+const deletion = await planChange(await read(), { kind: 'delete', rules: [original], equivalent: true });
 await transaction.check(ssh, deletion);
 await transaction.apply(ssh, deletion);
 await transaction.confirm(ssh, deletion.id);
@@ -159,7 +159,7 @@ await transaction.check(ssh, recovery);
 await transaction.apply(ssh, recovery);
 await transaction.confirm(ssh, recovery.id);
 assert.deepEqual(current(await read()), [original]);
-const cleanup = await planChange(await read(), { kind: 'delete', original, equivalent: false });
+const cleanup = await planChange(await read(), { kind: 'delete', rules: [original], equivalent: false });
 await transaction.apply(ssh, cleanup);
 await transaction.confirm(ssh, cleanup.id);
 console.log('PASS delete and managed backup restore');

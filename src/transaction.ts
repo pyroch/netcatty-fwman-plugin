@@ -12,7 +12,7 @@ export type Change =
   | { kind: 'allowlist'; draft: Draft; dropOthers: boolean }
   | { kind: 'edit'; draft: Draft; original: Rule }
   | { kind: 'docker'; draft: Draft; original?: Rule }
-  | { kind: 'delete'; original: Rule; equivalent: boolean }
+  | { kind: 'delete'; rules: Rule[]; equivalent: boolean }
   | { kind: 'reset' }
   | { kind: 'copy'; rules: Rule[] }
   | { kind: 'restore'; rules: Rule[] };
@@ -238,6 +238,7 @@ function allowlistRules(draft: Draft, dropOthers: boolean, before: Rule[], inter
 export async function planChange(snapshot: Snapshot, change: Change): Promise<Plan> {
   const firewall = writeAvailability(snapshot);
   const before = firewall.managed ?? [];
+  const beforeById = new Map(before.map((rule) => [rule.id, rule]));
   let after: Rule[];
   const reset = change.kind === 'reset';
   let orderedGroup: ReadonlySet<string> | undefined;
@@ -268,10 +269,20 @@ export async function planChange(snapshot: Snapshot, change: Change): Promise<Pl
     });
     if (new Set(after.map(({ id }) => id)).size !== after.length) throw new Error('В копии есть повторяющиеся идентификаторы правил.');
   } else if (change.kind === 'delete') {
-    const matches = before.filter((rule) => change.equivalent
-      ? ruleKey(rule) === ruleKey(change.original) : rule.id === change.original.id && ruleKey(rule) === ruleKey(change.original));
-    if (matches.length !== 1) throw new Error('Ожидалось одно совпадающее правило. Обновите список правил.');
-    after = before.filter((rule) => rule.id !== matches[0].id);
+    const removedIds = new Set<string>();
+    for (const original of change.rules) {
+      const key = ruleKey(original);
+      if (change.equivalent) {
+        const matches = before.filter((rule) => ruleKey(rule) === key);
+        if (matches.length !== 1) throw new Error('Ожидалось одно совпадающее правило. Обновите список правил.');
+        removedIds.add(matches[0].id);
+      } else {
+        const rule = beforeById.get(original.id);
+        if (!rule || ruleKey(rule) !== key) throw new Error('Правило было изменено. Обновите список правил.');
+        removedIds.add(rule.id);
+      }
+    }
+    after = before.filter(({ id }) => !removedIds.has(id));
   } else if (change.kind === 'allowlist') {
     ({ after, orderedGroup } = allowlistRules(change.draft, change.dropOthers, before, snapshot.interfaces));
   } else {
@@ -297,7 +308,6 @@ export async function planChange(snapshot: Snapshot, change: Change): Promise<Pl
   if (foreignForwardOrNat && forwardPolicy(before) !== forwardPolicy(after)) {
     throw new Error('На сервере обнаружены сторонние цепочки Forward или NAT. Изменение Forward заблокировано.');
   }
-  const beforeById = new Map(before.map((rule) => [rule.id, rule]));
   const afterById = new Map(after.map((rule) => [rule.id, rule]));
   const differs = (rule: Rule, other?: Rule) => rule !== other && (!other || ruleKey(rule) !== ruleKey(other));
   const removed = before.filter((rule) => differs(rule, afterById.get(rule.id)));
