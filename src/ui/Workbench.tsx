@@ -398,7 +398,6 @@ export function Workbench({ context }: { context: PluginContext }) {
   const refreshTargets = chosen.length ? chosen : hosts;
   const activity = busy || (refreshing.size ? 'Синхронизация по SSH…' : backgroundChecks ? 'Синхронизация по SSH в фоне…' : '');
   const activePanel = Boolean(editor || copyDraft || results);
-  const canChangeSelection = preview && Boolean(copyDraft || (editor && results?.some(({ plan }) => !plan)));
   const addActionsExpanded = addMenu === 'fleet' && chosen.length > 0;
   const ruleSources = (targets: Host[]) => hosts.filter((host) => !targets.some(({ token }) => token === host.token))
     .map((host) => {
@@ -448,10 +447,7 @@ export function Workbench({ context }: { context: PluginContext }) {
       {temporaryNotice && <Notice onDismiss={() => setTemporaryNotice(undefined)}>{temporaryNotice.text}</Notice>}
       {results && <ChangePanel results={results} busy={isBusy} copySource={copySource} apply={preview ? startTrial : undefined}
         confirm={(targets) => finish(targets, true)} cancel={(targets) => finish(targets, false)}
-        closeLabel={canChangeSelection ? 'Изменить выбор' : undefined} close={() => {
-          if (!canChangeSelection) setEditor(undefined);
-          setResults(undefined);
-        }} />}
+        close={() => setResults(undefined)} />}
       {copyDraft && !results && <CopyRuleSelection source={copyDraft.source} targets={copyDraft.targets}
         rules={copyDraft.rules} selected={copyDraft.selected} busy={isBusy} onSelect={selectCopyRules}
         onPreview={() => previewCopy(copyDraft)} onCancel={() => setCopyDraft(undefined)} />}

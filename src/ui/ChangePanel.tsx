@@ -1,4 +1,4 @@
-import { useTranslation, type TranslationKey } from './i18n';
+import { useTranslation } from './i18n';
 import { useMemo, useState } from 'react';
 import { PluginPopover } from '@netcatty/plugin-sdk/host-react';
 import { actions, protocols, type DockerPort, type Draft, type Host, type Rule } from '../types';
@@ -232,9 +232,9 @@ export function RuleEditor({ initial, initialDropOthers, hosts, interfaces, busy
   </section>;
 }
 
-export function ChangePanel({ results, busy, copySource, apply, confirm, cancel, close, closeLabel = 'Закрыть' }: {
+export function ChangePanel({ results, busy, copySource, apply, confirm, cancel, close }: {
   results: Result[]; busy: boolean; apply?: () => void; confirm: (targets: Result[]) => void;
-  copySource: string; cancel: (targets: Result[]) => void; close: () => void; closeLabel?: TranslationKey;
+  copySource: string; cancel: (targets: Result[]) => void; close: () => void;
 }) {
   const { t, message, language } = useTranslation();
   const pending = results.filter(({ deadline, result }) => deadline && !result);
@@ -257,7 +257,7 @@ export function ChangePanel({ results, busy, copySource, apply, confirm, cancel,
           </button>
           <button disabled={busy} onClick={() => cancel(pending)}>{t('Откатить все')}</button>
         </>}
-        <button disabled={busy || pending.length > 0} onClick={close}>{t(closeLabel)}</button>
+        <button disabled={busy || pending.length > 0} onClick={close}>{t(apply ? 'Изменить выбор' : 'Закрыть')}</button>
       </div>
     </header>
     {results.map((item) => {

@@ -7,7 +7,7 @@ An agentless firewall workbench for Linux hosts saved in [Netcatty](https://gith
 Use Netcatty 1.2.4 or newer with plugin API `>=0.1.0-internal.1 <0.2.0`, as declared in the [plugin manifest](netcatty.plugin.json).
 
 1. [Build the package from source](#build-test-and-package).
-2. In Netcatty 1.2.4, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.1.64.ncpkg`.
+2. In Netcatty 1.2.4, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.1.65.ncpkg`.
 3. Review the requested permissions and enable **FWMan**.
 4. Open **Vault → Extensions → Firewall**, click **Select from Vault**, and pick your saved Linux SSH hosts. For a new host, establish trust in its SSH host key through a regular Vault connection first.
 
@@ -41,7 +41,7 @@ Status dots are green for active firewalls or an installed FWMan service, gray f
 ### Preview, apply, and save
 
 1. Open a host, then choose **Rules → Backend → nftables**. Use **Add rule** to create a rule or select a source under **Copy rules from a server**. Copying skips equivalent rules and appends the remaining rules to their respective chains. Review copied addresses and interface names for the target host.
-2. Review the per-host diff and warnings. FWMan runs `nft -c`, checks for changes to the live configuration, and evaluates whether rules could block the current SSH connection. Include the current SSH source when creating an allowlist for the SSH port.
+2. Review the per-host diff and warnings. Choose **Change selection** to return to the editor or selection before starting the trial. FWMan runs `nft -c`, checks for changes to the live configuration, and evaluates whether rules could block the current SSH connection. Include the current SSH source when creating an allowlist for the SSH port.
 3. Start the trial. FWMan arms a server-side systemd rollback timer, applies the change as one nftables transaction, and probes SSH again. Choose **Save** within three minutes or select **Rollback**. The timer can restore the previous table if Netcatty closes or loses contact before confirmation. If it detects an external change to the trial table, it avoids overwriting that change.
 4. Saving writes `/etc/fwman/nftables.conf`. The first save enables `fwman.service` to reload confirmed rules on boot, or uses an existing supported include at the end of `/etc/nftables.conf` when `nftables.service` is active.
 
@@ -72,7 +72,7 @@ npm test
 npm run pack
 ```
 
-`npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.64.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
+`npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.65.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
 
 ### GitHub Actions
 
