@@ -10,14 +10,14 @@ const tabs = ['Обзор', 'Правила', 'Слушающие порты', '
 type Tab = typeof tabs[number];
 
 export function Server({ host, snapshot, failure, busy, backups, refresh, refreshing, remove, reset, addDocker, edit, drop, backup,
-  restore, deleteBackup, copy, exportReport, addMenu, toggleAdd }: {
+  restore, deleteBackup, copy, addMenu, toggleAdd }: {
   host: Host; snapshot?: Snapshot; failure?: string; busy: boolean; backups: Backup[];
   refresh: () => void; refreshing: boolean; remove: () => void; edit: (rule: Rule, position: string) => void;
   reset: () => void;
   addDocker: () => void;
   drop: (rule: Rule, batch: boolean) => void; backup: () => void; restore: (backup: Backup) => void;
   deleteBackup: (backup: Backup) => void;
-  copy: (text: string) => void; exportReport: () => void;
+  copy: (text: string) => void;
   addMenu?: Pick<ComponentProps<typeof RuleAddMenu>, 'sources' | 'onClose' | 'onCreate' | 'onCopy'>;
   toggleAdd: () => void;
 }) {
@@ -25,7 +25,6 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
   const [tab, setTab] = useState<Tab>('Обзор');
   const [backend, setBackend] = useState<Backend | ''>('');
   const firewalls = snapshot?.firewalls ?? [];
-  const sharedIptables = firewalls.some((fw) => fw.iptablesActivity === 'nft-only');
   const selected = firewalls.find((fw) => fw.backend === backend) ??
     (firewalls.length === 1 ? firewalls[0] : undefined);
   const visibleFirewalls = selected ? [selected] : firewalls;
@@ -43,7 +42,6 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
         <button id="fwman-server-add-actions" className="primary" aria-expanded={Boolean(addMenu)} disabled={busy}
           onClick={toggleAdd}>{t('Добавить правило')}</button>
         <button disabled={busy || refreshing} onClick={refresh}>{t(refreshing ? 'Проверка сервера…' : 'Проверить сервер')}</button>
-        <button disabled={busy} onClick={exportReport}>{t('Диагностика')}</button>
         <button className="danger" disabled={busy || !snapshot || Boolean(failure || writeError)} onClick={reset}>{t('Сбросить правила FWMan')}</button>
         <button className="danger" disabled={busy} onClick={remove}>{t('Убрать из FWMan')}</button>
       </div>
@@ -59,7 +57,6 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
         <option value="">{t('Все backend')}</option>
         {firewalls.map((fw) => <option key={fw.backend}>{fw.backend}</option>)}
       </select></label>
-      {sharedIptables && <Notice>{t('iptables-nft показывает часть правил nftables. Правила FWMan редактируются в разделе nftables.')}</Notice>}
       {firewalls.filter((fw) => fw.status !== 'inactive' && fw.iptablesActivity !== 'nft-only').length > 1 &&
         <Notice>{t('Обнаружено несколько активных или непроверенных механизмов. Их правила могут пересекаться.')}</Notice>}
     </div>}
@@ -115,7 +112,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
           onClick={() => copy(fw.raw)}>{fw.partialRaw ? t('Копировать показанный вывод') : t('Копировать конфигурацию')}</button></div>
         <RawText text={fw.raw} />
       </section>) : <p>{t('Конфигурация пока недоступна.')}</p>)}
-    {tab === 'Резервные копии' && <>
+    {tab === 'Резервные копии' && <div className="backups-panel">
       <div className="actions"><button className="primary" disabled={busy || !canWriteNftables} onClick={backup}>{t('Создать копию правил FWMan')}</button></div>
       {!canWriteNftables && <Notice>{writeError || t('Для резервного копирования и восстановления нужен доступный для записи nftables.')}</Notice>}
       <DataTable headers={[t('Создана'), t('Правил'), t('Действия')]}>
@@ -128,7 +125,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
         </tr>)}
         {!backups.length && <tr><td colSpan={3}>{t('Резервных копий пока нет')}</td></tr>}
       </DataTable>
-    </>}
+    </div>}
   </section>;
 }
 

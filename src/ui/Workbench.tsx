@@ -10,7 +10,6 @@ import type { Change } from '../transaction';
 import type { Backup, Draft, EventRecord, Host, Rule, Snapshot } from '../types';
 import { ChangePanel, CopyRuleSelection, RuleAddMenu, RuleEditor } from './ChangePanel';
 import type { Result } from './ChangePanel';
-import { Compare } from './Compare';
 import { Server } from './Server';
 import { DataTable, FleetTable, Notice, hostName, time } from './parts';
 
@@ -33,7 +32,7 @@ export function Workbench({ context }: { context: PluginContext }) {
   const [warning, setWarning] = useState('');
   const [temporaryNotice, setTemporaryNotice] = useState<{ text: string }>();
   const [failure, setFailure] = useState('');
-  const [mode, setMode] = useState<'fleet' | 'server' | 'compare' | 'history'>('fleet');
+  const [mode, setMode] = useState<'fleet' | 'server' | 'history'>('fleet');
   const [editor, setEditor] = useState<Editor>();
   const [copyDraft, setCopyDraft] = useState<CopyDraft>();
   const [addMenu, setAddMenu] = useState<'fleet' | 'server'>();
@@ -388,29 +387,6 @@ export function Workbench({ context }: { context: PluginContext }) {
     });
   }
 
-  function diagnostics(targets: Host[]) {
-    operation('Экспорт диагностики…', async () => {
-      const incomplete = targets.filter(({ token }) => !snapshots[token] || snapshots[token].detailsPending);
-      const output = await sync(incomplete);
-      const fetched = new Map(incomplete.map(({ token }, index) => [token, output[index]]));
-      const entries = targets.map((host) => {
-        const result = fetched.get(host.token);
-        return {
-          name: hostName(host), address: host.metadata.hostname,
-          state: result?.status === 'fulfilled' ? result.value : snapshots[host.token],
-          error: result?.status === 'rejected' ? errorText(result.reason) : result ? '' : errors[host.token],
-        };
-      });
-      const data = JSON.stringify({ exportedAt: new Date().toISOString(), hosts: entries, history }, null, 2);
-      const saved = await context.ui.saveFile({ defaultName: 'fwman-diagnostics.json', data, encoding: 'utf8',
-        filters: [{ name: 'JSON', extensions: ['json'] }] });
-      if (!saved.cancelled) {
-        await context.ui.closeFileHandle(saved.handleId);
-        showTemporaryNotice('Диагностика сохранена.');
-      }
-    });
-  }
-
   const filtered = hosts.filter((host) => {
     const snapshot = snapshots[host.token];
     return (!state || (state === 'errors' ? errors[host.token] || snapshot?.firewalls.some((fw) => fw.error) :
@@ -460,7 +436,7 @@ export function Workbench({ context }: { context: PluginContext }) {
     <header className="top">
       <h1>{t('Файрвол')}</h1>
       <nav className="tabs" aria-label={t('Файрвол')}>
-        <button aria-pressed={mode === 'fleet' || mode === 'server' || mode === 'compare'}
+        <button aria-pressed={mode === 'fleet' || mode === 'server'}
           disabled={activePanel} onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('Серверы')}</button>
         <button aria-pressed={mode === 'history'} disabled={activePanel}
           onClick={() => { setAddMenu(undefined); setMode('history'); }}>{t('История')}</button>
@@ -510,11 +486,6 @@ export function Workbench({ context }: { context: PluginContext }) {
               {t('Сбросить правила выбранных')}
             </button>
             <button className="danger" disabled={isBusy || !chosen.length} onClick={() => removeHosts(chosen)}>{t('Убрать выбранных из FWMan')}</button>
-            <button disabled={isBusy || chosen.length < 2} onClick={() => {
-              setMode('compare');
-              loadDetails(chosen.slice(0, 2));
-            }}>{t('Сравнить')}</button>
-            <button disabled={isBusy} onClick={() => diagnostics(chosen.length ? chosen : hosts)}>{t('Экспорт диагностики')}</button>
           </div>
           {filtered.length ? <FleetTable hosts={filtered} snapshots={snapshots} errors={errors} checks={checked}
             toggle={toggle} toggleAll={toggleAll}
@@ -543,11 +514,8 @@ export function Workbench({ context }: { context: PluginContext }) {
           drop={(rule, batch) => prepare(batch ? chosen : [selectedHost], { kind: 'delete', original: rule, equivalent: batch })}
           backup={() => backup(selectedHost)} restore={(item) => prepare([selectedHost], { kind: 'restore', rules: item.rules })}
           deleteBackup={(item) => deleteBackup(selectedHost, item)}
-          copy={copy} exportReport={() => diagnostics([selectedHost])} />
+          copy={copy} />
       </>}
-      {!activePanel && mode === 'compare' && chosen.length >= 2 &&
-        <Compare hosts={chosen} snapshots={snapshots} errors={errors} load={(host) => loadDetails([host])}
-          copy={copy} close={() => setMode('fleet')} />}
       {!activePanel && mode === 'history' && <section>
         <header className="section-head"><h2>{t('История операций')}</h2></header>
         <DataTable headers={[t('Время'), t('Сервер'), t('Результат')]}>

@@ -7,7 +7,7 @@
     "en": "Linux firewall inspection and managed nftables rules over Vault SSH.",
     "ru": "Диагностика Linux firewall и управление правилами nftables через Vault SSH."
   },
-  "version": "0.1.52",
+  "version": "0.1.57",
   "publisher": "FWMan",
   "license": "GPL-3.0-or-later",
   "engines": { "netcatty": ">=1.2.4", "api": ">=0.1.0-internal.1 <0.2.0" },
@@ -23,8 +23,8 @@
       "storage",
       { "permission": "vault.metadata", "resources": ["*"], "reason": "Pick and resolve saved SSH hosts." },
       { "permission": "vault.hostExec", "resources": ["*"], "reason": "Read Linux firewall state and apply confirmed FWMan-owned nftables transactions." },
-      { "permission": "ui.interact", "resources": ["*"], "reason": "Confirm firewall transactions and save diagnostic reports." },
-      { "permission": "clipboard.write", "resources": ["*"], "reason": "Copy a firewall configuration or comparison when requested." }
+      { "permission": "ui.interact", "resources": ["*"], "reason": "Show confirmation dialogs for firewall and workbench operations." },
+      { "permission": "clipboard.write", "resources": ["*"], "reason": "Copy a firewall configuration when requested." }
     ]
   },
   "contributes": {

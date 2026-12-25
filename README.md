@@ -7,7 +7,7 @@ An agentless firewall workbench for Linux hosts saved in [Netcatty](https://gith
 Use Netcatty 1.2.4 or newer with plugin API `>=0.1.0-internal.1 <0.2.0`, as declared in the [plugin manifest](netcatty.plugin.json).
 
 1. [Build the package from source](#build-test-and-package).
-2. In Netcatty 1.2.4, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.1.52.ncpkg`.
+2. In Netcatty 1.2.4, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.1.57.ncpkg`.
 3. Review the requested permissions and enable **FWMan**.
 4. Open **Vault → Extensions → Firewall**, click **Select from Vault**, and pick your saved Linux SSH hosts. For a new host, establish trust in its SSH host key through a regular Vault connection first.
 
@@ -15,7 +15,7 @@ The plugin ID is `io.github.fwman`. FWMan follows the Netcatty locale, with Engl
 
 ## Highlights
 
-- **Fleet inspection** with a searchable server list, per-host refresh, side-by-side configuration comparison, and diagnostic export.
+- **Fleet inspection** with a searchable server list and per-host refresh.
 - **Firewall and socket inventory** with views for nftables, UFW, firewalld, iptables, raw configuration, and listening sockets reported by `ss`.
 - **Managed nftables rules** for input, output, and eligible forward traffic, with IPv4/IPv6, CIDR, TCP, UDP, ICMP, and port lists and ranges. Changes are scoped to `inet fwman`.
 - **Source allowlists** for host ports and for TCP or UDP ports published by a local Docker daemon.
@@ -31,6 +31,8 @@ The plugin ID is `io.github.fwman`. FWMan follows the Netcatty locale, with Engl
 | Restrict Docker ports | An accessible local Docker socket and an active TCP or UDP host-port publication. |
 
 UFW, firewalld, and iptables are inspection backends. FWMan blocks writes when UFW, firewalld, or `iptables-legacy` is active, or when it cannot verify the firewall state. Hosts reachable only through a bastion can be inspected through Vault. Third-party forward chains or NAT also restrict edits to **Forward**.
+
+Rules reported by `iptables-nft` can also appear in the nftables view.
 
 ## Work with rules
 
@@ -68,7 +70,7 @@ npm test
 npm run pack
 ```
 
-`npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.52.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
+`npm run pack` type-checks and builds the browser bundle, checks compatibility with Netcatty 1.2.4, and validates the resulting archive. It writes `dist/fwman-0.1.57.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
 
 ### Debian integration lab
 
@@ -82,6 +84,6 @@ node --import tsx tests/debian-lab.ts KEY KNOWN_HOSTS PORT [--watchdog] [--reboo
 
 ## Security and licensing
 
-FWMan runs as a browser plugin with host-rendered React views. Netcatty mediates Vault host selection, SSH execution, reachability checks, and native dialogs. The plugin works with Vault host bindings and does not receive SSH credentials. Diagnostic exports can contain internal addresses, process names, and firewall configuration. Review them before sharing.
+FWMan runs as a browser plugin with host-rendered React views. Netcatty mediates Vault host selection, SSH execution, reachability checks, and native dialogs. The plugin works with Vault host bindings and does not receive SSH credentials.
 
 FWMan is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE) and [NOTICE](NOTICE) for dependency attribution and corresponding Netcatty source.
