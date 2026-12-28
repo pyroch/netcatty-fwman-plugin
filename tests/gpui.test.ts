@@ -113,6 +113,15 @@ test('GPUI renders the Vault workflow and accepts native filter and rule editor 
     click('Add to selected servers');
     click('Create rule');
     send({ type: 'change', nodeId: find('Select', 'Protocol'), value: 'tcp' });
+    const sources = find('Textarea', 'Allowed IPs / CIDRs');
+    const sourceLayout = layoutOf(sources) as { height: number; radiusPx: number; clip: boolean };
+    assert.equal(sourceLayout.height, 74);
+    assert.equal(sourceLayout.radiusPx, 6);
+    assert.equal(sourceLayout.clip, true);
+    const sourceList = '192.0.2.10\n198.51.100.0/24\n203.0.113.24\n2001:db8::/32';
+    send({ type: 'input', nodeId: sources, value: sourceList });
+    const sourceField = nodes.get(sources);
+    assert.equal(sourceField?.kind !== 'text' && sourceField?.props.value, sourceList);
     send({ type: 'input', nodeId: find('Input', 'Destination ports'), value: '443' });
     const ports = nodes.get(find('Input', 'Destination ports'));
     assert.equal(ports?.kind !== 'text' && ports?.props.value, '443');

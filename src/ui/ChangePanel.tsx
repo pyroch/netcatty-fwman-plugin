@@ -161,8 +161,9 @@ export function RuleEditor({ initial, initialDropOthers, hosts, interfaces, busy
     <Field label={label}><Input value={draft[key]} placeholder={hint} onChange={(value) => change(key, value)} layout={{ ariaLabel: label }} /></Field>;
   const sourcesLabel = t('Разрешённые IP / CIDR');
   const sourcesField = <Field label={sourcesLabel}>
-    <Textarea rows={2} value={draft.source} placeholder="203.0.113.7, 203.0.113.8" onChange={(value) => change('source', value)}
-      layout={{ ariaLabel: sourcesLabel }} />
+    <Textarea rows={3} value={draft.source} placeholder="203.0.113.7, 203.0.113.8" onChange={(value) => change('source', value)}
+      layout={{ ariaLabel: sourcesLabel, height: 74, radiusPx: 6, border: 'all', surface: 'background',
+        px: 8, py: 6, clip: true, tabIndex: 0 }} />
     <Text variant="caption" tone="muted">{t('Укажите адреса по одному на строку или через запятую.')}</Text>
   </Field>;
   const iface = (label: string, key: 'input' | 'output') => <Field label={label}>
