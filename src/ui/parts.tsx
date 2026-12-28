@@ -128,15 +128,15 @@ export function RawText({ text }: { text: string }) {
   const size = 14_000;
   const page = Math.min(offset, Math.max(0, Math.ceil(text.length / size) - 1));
   const content = text.slice(page * size, (page + 1) * size) || t('Нет данных');
-  // GPUI measures the scroll extent from the text box, not the overflowing glyphs.
+  // GPUI measures the scroll extent from the text box, so preserve its content size on both axes.
   const codeWidth = Math.min(65_536, content.split('\n').reduce((widest, line) => {
     let width = 0;
     for (const character of line) width += character === '\t' ? 64 : character.charCodeAt(0) >= 0x3000 ? 13 : 8;
     return Math.max(widest, width);
   }, 0));
   return <>
-    <ScrollPane axis="both" layout={{ maxHeight: 390, flexShrink: 0, p: 12, surface: 'muted', border: 'all', radius: 'md', mt: 8 }}>
-      <Text variant="mono" preWrap selectable layout={{ minWidth: codeWidth }}>{content}</Text>
+    <ScrollPane key={page} axis="both" layout={{ maxHeight: 390, flexShrink: 0, p: 12, surface: 'muted', border: 'all', radius: 'md', mt: 8 }}>
+      <Text variant="mono" preWrap selectable layout={{ minWidth: codeWidth, flexShrink: 0 }}>{content}</Text>
     </ScrollPane>
     <Pager count={text.length} page={page} size={size} setPage={setOffset} />
   </>;

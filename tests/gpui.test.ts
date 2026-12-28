@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { build } from 'esbuild';
-import type { HostDrawnViewEvent, HostUiUpdateV2, SemanticNode } from '@netcatty/plugin-contract';
-import type { NetcattyPlugin, PluginContext } from '@netcatty/plugin-sdk';
+import type { HostDrawnViewEvent, HostUiUpdateV2, JsonValue, SemanticNode } from '@netcatty/plugin-contract';
+import type { NetcattyPlugin, PluginContext, PluginViews } from '@netcatty/plugin-sdk';
+import { registerHostReactView } from '@netcatty/plugin-sdk/semantic-gpui';
+import { createElement } from 'react';
+import { RawText } from '../src/ui/parts';
 
 test('GPUI renders the Vault workflow and accepts native filter and rule editor events', async () => {
   const { outputFiles } = await build({
@@ -115,5 +118,55 @@ test('GPUI renders the Vault workflow and accepts native filter and rule editor 
   } finally {
     receive({ kind: 'host-ui.close', instanceId });
     subscriptions.forEach((subscription) => subscription.dispose());
+  }
+});
+
+test('raw configuration preserves the GPUI scroll extent and resets the viewport on the next page', () => {
+  const instanceId = 'raw-config';
+  const updates: HostUiUpdateV2[] = [];
+  let receive = (_message: JsonValue) => {};
+  const views: Pick<PluginViews, 'onDidReceiveMessage' | 'postMessage'> = {
+    onDidReceiveMessage(_id, listener) {
+      receive = listener;
+      return { dispose() {} };
+    },
+    postMessage(_id, message) { updates.push(message as HostUiUpdateV2); },
+  };
+  const text = '# example firewall configuration\n'.repeat(450) + '# end of configuration';
+  const registration = registerHostReactView(views as PluginViews, 'test.raw', () => createElement(RawText, { text }));
+
+  function inserted(kind: SemanticNode['kind'], since = 0) {
+    const found: SemanticNode[] = [];
+    function collect(node: SemanticNode) {
+      if (node.kind === kind) found.push(node);
+      if ('children' in node) node.children?.forEach(collect);
+    }
+    for (const update of updates.slice(since)) {
+      for (const op of update.ops) if (op.op === 'insert') collect(op.node);
+    }
+    return found;
+  }
+
+  try {
+    receive({ kind: 'host-ui.open', instanceId });
+    const [viewport] = inserted('ScrollArea');
+    assert.ok(viewport?.kind === 'ScrollArea');
+    assert.equal(viewport.props.axis, 'both');
+    const code = viewport.children?.[0];
+    assert.ok(code?.kind === 'Text');
+    assert.equal((code.props.layout as { flexShrink: number }).flexShrink, 0);
+    assert.equal(code.children?.[0]?.kind === 'text' && code.children[0].text, text.slice(0, 14_000));
+
+    const next = inserted('Button').find((node) => node.kind !== 'text' &&
+      node.children?.some((child) => child.kind === 'text' && child.text === 'Далее'));
+    assert.ok(next);
+    const since = updates.length;
+    receive({ kind: 'host-ui.event', instanceId, event: { type: 'click', nodeId: next.id } });
+    const [nextViewport] = inserted('ScrollArea', since);
+    assert.ok(nextViewport?.kind === 'ScrollArea' && nextViewport.id !== viewport.id);
+    const tail = nextViewport.children?.[0];
+    assert.equal(tail?.kind === 'Text' && tail.children?.[0]?.kind === 'text' && tail.children[0].text, text.slice(14_000));
+  } finally {
+    registration.dispose();
   }
 });
