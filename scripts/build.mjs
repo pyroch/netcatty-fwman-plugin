@@ -11,7 +11,6 @@ await build({
   target: 'es2022',
   minify: true,
   legalComments: 'eof',
-  loader: { '.css': 'text' },
   define: { 'process.env.NODE_ENV': '"production"' },
 });
 await Promise.all(['netcatty.plugin.json', 'README.md', 'LICENSE', 'NOTICE'].map(

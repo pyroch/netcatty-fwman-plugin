@@ -1,7 +1,9 @@
+import { Button, Grid, Input, Select, Stack, Text } from '@netcatty/plugin-sdk/semantic-gpui';
+import { Actions, Checkbox, SectionHeader } from './controls';
 import { useTranslation } from './i18n';
 import { useMemo, useState, type ComponentProps } from 'react';
 import type { Backup, Backend, Firewall, Host, Rule, Snapshot } from '../types';
-import { DataTable, FwmanServiceState, Notice, Pager, RawText, State, hostName, time } from './parts';
+import { Cell, DataTable, FwmanServiceState, Notice, Pager, RawText, State, TableRow, hostName, time } from './parts';
 import { RuleAddMenu } from './ChangePanel';
 import { writeAvailability } from '../adapters';
 import { matchesPort } from '../rules';
@@ -37,61 +39,58 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
   }
   const canWriteNftables = Boolean(snapshot && !failure && !writeError);
   const showRuleSelection = canWriteNftables && visibleFirewalls.some((fw) => fw.backend === 'nftables' && fw.managed?.length);
-  return <section className="detail">
-    <header className="section-head">
-      <div><h2>{hostName(host)}</h2><p>{host.metadata.hostname} · {snapshot?.os || host.metadata.os || t('ОС не определена')}</p></div>
-      <div className="actions server-toolbar">
-        <button id="fwman-server-add-actions" className="primary" aria-expanded={Boolean(addMenu)} disabled={busy}
-          onClick={toggleAdd}>{t('Добавить правило')}</button>
-        <button disabled={busy || refreshing} onClick={refresh}>{t(refreshing ? 'Проверка сервера…' : 'Проверить сервер')}</button>
-        <button className="danger" disabled={busy || !snapshot || Boolean(failure || writeError)} onClick={reset}>{t('Сбросить правила FWMan')}</button>
-        <button className="danger" disabled={busy} onClick={remove}>{t('Убрать из FWMan')}</button>
-      </div>
-    </header>
+  return <Stack direction="col" gap={10}>
+    <SectionHeader>
+      <Stack direction="col" gap={8}><Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{hostName(host)}</Text><Text tone="muted" breakWord>{host.metadata.hostname} · {snapshot?.os || host.metadata.os || t('ОС не определена')}</Text></Stack>
+      <Actions>
+        <Button variant="primary" anchorId="fwman-server-add-actions" disabled={busy} onClick={toggleAdd} layout={{ ariaExpanded: Boolean(addMenu) }}>{t('Добавить правило')}</Button>
+        <Button variant="outline" disabled={busy || refreshing} onClick={refresh}>{t(refreshing ? 'Проверка сервера…' : 'Проверить сервер')}</Button>
+        <Button variant="destructive" disabled={busy || !snapshot || Boolean(failure || writeError)} onClick={reset}>{t('Сбросить правила FWMan')}</Button>
+        <Button variant="destructive" disabled={busy} onClick={remove}>{t('Убрать из FWMan')}</Button>
+      </Actions>
+    </SectionHeader>
     {addMenu && <RuleAddMenu {...addMenu} anchor="fwman-server-add-actions" busy={busy}
       onAddDocker={canWriteNftables && snapshot?.docker?.ports.length ? addDocker : undefined} />}
     {failure && <Notice tone="error">{failure}</Notice>}
-    <nav className="tabs" aria-label={t('Сведения о сервере')}>
-      {tabs.map((name) => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{t(name)}</button>)}
-    </nav>
-    {showBackendFilter && <div className="filters">
-      <label>Backend <select value={backend} onChange={(event) => setBackend(event.currentTarget.value as Backend | '')}>
-        <option value="">{t('Все backend')}</option>
-        {firewalls.map((fw) => <option key={fw.backend}>{fw.backend}</option>)}
-      </select></label>
+    <Stack direction="row" align="center" wrap gap={6} layout={{ role: "navigation", ariaLabel: t('Сведения о сервере') }}>
+      {tabs.map((name) => <Button variant="outline" active={tab === name} key={name} onClick={() => setTab(name)} layout={{ ariaPressed: tab === name }}>{t(name)}</Button>)}
+    </Stack>
+    {showBackendFilter && <Actions>
+      <Select value={backend} layout={{ ariaLabel: 'Backend', minWidth: 140 }} onChange={(value) => setBackend(value as Backend | '')}
+        options={[{ value: '', label: t('Все backend') }, ...firewalls.map(({ backend }) => ({ value: backend, label: backend }))]} />
       {firewalls.filter((fw) => fw.status !== 'inactive' && fw.iptablesActivity !== 'nft-only').length > 1 &&
         <Notice tone="warning">{t('Обнаружено несколько активных или непроверенных механизмов. Их правила могут пересекаться.')}</Notice>}
-    </div>}
+    </Actions>}
     {tab === 'Обзор' && <>
       {snapshot ? <>
-        <dl className="overview">
-          <div><dt>{t('Синхронизация')}</dt><dd>{time(snapshot.at, language)}</dd></div>
-          <div><dt>{t('Интерфейсы')}</dt><dd>{snapshot.interfaces.join(', ') || '—'}</dd></div>
-          <div><dt>{t('IP-адреса')}</dt><dd>{snapshot.addresses.join(', ') || '—'}</dd></div>
-          <div><dt>Backend</dt><dd>{firewalls.length ? firewalls.map((fw) =>
-            <span className="backend-label" key={fw.backend}>{fw.backend} <State firewall={fw} /></span>) : t('Не обнаружен')}</dd></div>
-          <div><dt>{t('Служба FWMan')}</dt><dd>
+        <Grid columns={3} minColumnWidth={175} gap={10}>
+          <Stack direction="col" gap={8}><Text tone="muted" size="sm">{t('Синхронизация')}</Text><Stack direction="row" wrap gap={6}>{time(snapshot.at, language)}</Stack></Stack>
+          <Stack direction="col" gap={8}><Text tone="muted" size="sm">{t('Интерфейсы')}</Text><Stack direction="row" wrap gap={6}>{snapshot.interfaces.join(', ') || '—'}</Stack></Stack>
+          <Stack direction="col" gap={8}><Text tone="muted" size="sm">{t('IP-адреса')}</Text><Stack direction="row" wrap gap={6}>{snapshot.addresses.join(', ') || '—'}</Stack></Stack>
+          <Stack direction="col" gap={8}><Text tone="muted" size="sm">Backend</Text><Stack direction="row" wrap gap={6}>{firewalls.length ? firewalls.map((fw) =>
+            <Stack direction="row" align="center" gap={4} key={fw.backend}>{fw.backend} <State firewall={fw} /></Stack>) : t('Не обнаружен')}</Stack></Stack>
+          <Stack direction="col" gap={8}><Text tone="muted" size="sm">{t('Служба FWMan')}</Text><Stack direction="row" wrap gap={6}>
             <FwmanServiceState installed={failure ? undefined : snapshot.fwmanServiceInstalled} />
-          </dd></div>
-        </dl>
+          </Stack></Stack>
+        </Grid>
         {writeError && <Notice tone="warning">{writeError}</Notice>}
         {snapshot.issues.map(({ message: issue, tone }, i) => <Notice key={i} tone={tone}>{issue}</Notice>)}
         {snapshot.dockerError && <Notice tone="error">{t('Публикации Docker · {detail}', { detail: message(snapshot.dockerError) })}</Notice>}
         {firewalls.map((fw) => fw.error &&
           <Notice key={fw.backend} tone="error">{fw.backend} · {message(fw.error)}</Notice>)}
-        {visibleFirewalls.map((fw) => <div key={fw.backend}>
-          <h3>{t('Политики {backend}', { backend: fw.backend })}</h3>
-          <DataTable className="policy-table" headers={[t('Цепочка'), 'Hook', t('Политика'), t('Приоритет')]}>
+        {visibleFirewalls.map((fw) => <Stack direction="col" gap={8} key={fw.backend}>
+          <Text variant="h3" layout={{ role: "heading", headingLevel: 3 }}>{t('Политики {backend}', { backend: fw.backend })}</Text>
+          <DataTable headers={[t('Цепочка'), 'Hook', t('Политика'), t('Приоритет')]}>
             {fw.policies.slice(0, 100).map((policy, i) =>
-              <tr key={i}><td>{policy.chain}</td><td>{policy.hook}</td><td>{policy.policy}</td><td>{policy.priority ?? '—'}</td></tr>)}
-            {!fw.policies.length && <tr><td colSpan={4}>{t('Политики не обнаружены')}</td></tr>}
+              <TableRow key={i}><Cell>{policy.chain}</Cell><Cell>{policy.hook}</Cell><Cell>{policy.policy}</Cell><Cell>{policy.priority ?? '—'}</Cell></TableRow>)}
+            {!fw.policies.length && <TableRow><Cell>{t('Политики не обнаружены')}</Cell></TableRow>}
           </DataTable>
-          {fw.policies.length > 100 && <p>{t('Первые 100 цепочек. Остальные доступны в исходной конфигурации.')}</p>}
-        </div>)}
-      </> : <p>{t('Выполните проверку сервера, чтобы получить состояние firewall.')}</p>}
+          {fw.policies.length > 100 && <Text tone="muted" breakWord>{t('Первые 100 цепочек. Остальные доступны в исходной конфигурации.')}</Text>}
+        </Stack>)}
+      </> : <Text tone="muted" breakWord>{t('Выполните проверку сервера, чтобы получить состояние firewall.')}</Text>}
     </>}
-    {tab === 'Правила' && (visibleFirewalls.length ? visibleFirewalls.map((fw) => <section key={fw.backend}>
-      {firewalls.length > 1 && <h3>{fw.backend}</h3>}
+    {tab === 'Правила' && (visibleFirewalls.length ? visibleFirewalls.map((fw) => <Stack direction="col" gap={10} key={fw.backend}>
+      {firewalls.length > 1 && <Text variant="h3" layout={{ role: "heading", headingLevel: 3 }}>{fw.backend}</Text>}
       {fw.error && <Notice tone="error">{fw.error}</Notice>}
       {fw.partialRules && <Notice>{fw.backend === 'nftables'
         ? t('Большой набор правил. Показаны правила из таблицы FWMan, а политики сторонних цепочек учтены при проверке.')
@@ -99,36 +98,35 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
       {writeError && fw.backend === 'nftables' && <Notice tone="warning">{writeError}</Notice>}
       <Rules firewall={fw} canWrite={canWriteNftables && fw.backend === 'nftables'} busy={busy}
         showSelection={showRuleSelection} selectedHostCount={selectedHostCount} edit={edit} drop={drop} />
-    </section>) : <p>{t('Правила пока недоступны.')}</p>)}
+    </Stack>) : <Text tone="muted" breakWord>{t('Правила пока недоступны.')}</Text>)}
     {tab === 'Слушающие порты' && (snapshot?.detailsPending
-      ? <p>{failure ? t('Не удалось прочитать сокеты.') : t('Загрузка сокетов…')}</p>
-      : snapshot ? <Ports snapshot={snapshot} /> : <p>{t('Сначала проверьте сервер.')}</p>)}
+      ? <Text tone="muted" breakWord>{failure ? t('Не удалось прочитать сокеты.') : t('Загрузка сокетов…')}</Text>
+      : snapshot ? <Ports snapshot={snapshot} /> : <Text tone="muted" breakWord>{t('Сначала проверьте сервер.')}</Text>)}
     {tab === 'Исходная конфигурация' && (snapshot?.detailsPending
-      ? <p>{failure ? t('Не удалось прочитать исходную конфигурацию.') : t('Загрузка исходной конфигурации…')}</p>
-      : visibleFirewalls.length ? visibleFirewalls.map((fw) => <section key={fw.backend}>
-        {firewalls.length > 1 && <h3>{fw.backend}</h3>}
+      ? <Text tone="muted" breakWord>{failure ? t('Не удалось прочитать исходную конфигурацию.') : t('Загрузка исходной конфигурации…')}</Text>
+      : visibleFirewalls.length ? visibleFirewalls.map((fw) => <Stack direction="col" gap={10} key={fw.backend}>
+        {firewalls.length > 1 && <Text variant="h3" layout={{ role: "heading", headingLevel: 3 }}>{fw.backend}</Text>}
         {fw.error && <Notice tone="error">{fw.error}</Notice>}
         {fw.rawError ? <Notice tone="error">{fw.rawError}</Notice> :
           fw.partialRaw && <Notice>{t('Показан сокращённый вывод из-за размера конфигурации.')}</Notice>}
-        <div className="actions"><button disabled={busy || !fw.raw}
-          onClick={() => copy(fw.raw)}>{fw.partialRaw ? t('Копировать показанный вывод') : t('Копировать конфигурацию')}</button></div>
+        <Actions><Button variant="outline" disabled={busy || !fw.raw} onClick={() => copy(fw.raw)}>{fw.partialRaw ? t('Копировать показанный вывод') : t('Копировать конфигурацию')}</Button></Actions>
         <RawText text={fw.raw} />
-      </section>) : <p>{t('Конфигурация пока недоступна.')}</p>)}
-    {tab === 'Резервные копии' && <div className="backups-panel">
-      <div className="actions"><button className="primary" disabled={busy || !canWriteNftables} onClick={backup}>{t('Создать копию правил FWMan')}</button></div>
+      </Stack>) : <Text tone="muted" breakWord>{t('Конфигурация пока недоступна.')}</Text>)}
+    {tab === 'Резервные копии' && <Stack direction="col" gap={8}>
+      <Actions><Button variant="primary" disabled={busy || !canWriteNftables} onClick={backup}>{t('Создать копию правил FWMan')}</Button></Actions>
       {!canWriteNftables && <Notice tone="warning">{writeError || t('Для резервного копирования и восстановления нужен доступный для записи nftables.')}</Notice>}
-      <DataTable headers={[t('Создана'), t('Правил'), t('Действия')]}>
-        {backups.map((item) => <tr key={item.id}>
-          <td>{time(item.at, language)}</td><td>{item.rules.length}</td><td><div className="actions">
-            <button disabled={busy || !item.raw} onClick={() => copy(item.raw)}>{t('Копировать')}</button>
-            <button disabled={busy || !canWriteNftables} onClick={() => restore(item)}>{t('Предпросмотр восстановления')}</button>
-            <button className="danger" disabled={busy} onClick={() => deleteBackup(item)}>{t('Удалить копию')}</button>
-          </div></td>
-        </tr>)}
-        {!backups.length && <tr><td colSpan={3}>{t('Резервных копий пока нет')}</td></tr>}
+      <DataTable columns={[2, 1, 5]} headers={[t('Создана'), t('Правил'), t('Действия')]}>
+        {backups.map((item) => <TableRow key={item.id}>
+          <Cell>{time(item.at, language)}</Cell><Cell>{item.rules.length}</Cell><Cell><Actions>
+            <Button variant="outline" disabled={busy || !item.raw} onClick={() => copy(item.raw)}>{t('Копировать')}</Button>
+            <Button variant="outline" disabled={busy || !canWriteNftables} onClick={() => restore(item)}>{t('Предпросмотр восстановления')}</Button>
+            <Button variant="destructive" disabled={busy} onClick={() => deleteBackup(item)}>{t('Удалить копию')}</Button>
+          </Actions></Cell>
+        </TableRow>)}
+        {!backups.length && <TableRow><Cell>{t('Резервных копий пока нет')}</Cell></TableRow>}
       </DataTable>
-    </div>}
-  </section>;
+    </Stack>}
+  </Stack>;
 }
 
 function Rules({ firewall, canWrite, busy, showSelection, selectedHostCount, edit, drop }: {
@@ -176,63 +174,71 @@ function Rules({ firewall, canWrite, busy, showSelection, selectedHostCount, edi
       return next;
     });
   }
-  const selectAll = <input type="checkbox" className="fleet-checkbox" aria-label={t('Выбрать все найденные правила')}
-    checked={allChecked} aria-checked={selection.length > 0 && !allChecked ? 'mixed' : allChecked}
-    disabled={busy || !matching.length} onChange={(event) => select(matching, event.currentTarget.checked)} />;
+  const selectAll = <Checkbox checked={allChecked} mixed={selection.length > 0 && !allChecked}
+    disabled={busy || !matching.length} onChange={(checked) => select(matching, checked)} layout={{ ariaLabel: t('Выбрать все найденные правила') }} />;
   const field = (label: string, value: string, change: (text: string) => void) =>
-    <input aria-label={label} placeholder={label} value={value}
-      onChange={(event) => { setPage(0); setSelected(new Set()); change(event.currentTarget.value); }} />;
+    <Input placeholder={label} value={value} onChange={(value) => { setPage(0); setSelected(new Set()); change(value); }} layout={{ minWidth: 105, ariaLabel: label }} />;
   return <>
-    <div className="filters">
+    <Actions>
       {field(t('Поиск по правилам'), search, setSearch)}
       {field(t('Протокол'), protocol, setProtocol)}
       {field(t('Порт'), port, setPort)}
       {field('IP / CIDR', address, setAddress)}
       {field(t('Действие'), action, setAction)}
-      <label>{t('Сортировка')} <select value={sort} onChange={(event) => { setPage(0); setSort(event.currentTarget.value as typeof sort); }}>
-        <option value="">{t('Порядок firewall')}</option><option value="chain">{t('Цепочка')}</option><option value="protocol">{t('Протокол')}</option>
-        <option value="port">{t('Порт')}</option><option value="action">{t('Действие')}</option>
-      </select></label>
-      {firewall.backend === 'nftables' && <label><input type="checkbox" checked={managedOnly}
-        onChange={(event) => { setPage(0); setManagedOnly(event.currentTarget.checked); }} /> {t('Правила FWMan')}</label>}
+      <Select value={sort} layout={{ ariaLabel: t('Сортировка'), minWidth: 140 }}
+        onChange={(value) => { setPage(0); setSort(value as typeof sort); }} options={[
+          { value: '', label: t('Порядок firewall') }, { value: 'chain', label: t('Цепочка') },
+          { value: 'protocol', label: t('Протокол') }, { value: 'port', label: t('Порт') }, { value: 'action', label: t('Действие') },
+        ]} />
+      {firewall.backend === 'nftables' && <Checkbox label={t('Правила FWMan')} checked={managedOnly}
+        onChange={(checked) => { setPage(0); setManagedOnly(checked); }} />}
       {selectable && <>
-        <button className="danger" disabled={busy || !selection.length} onClick={() => drop(selection, false)}>
+        <Button variant="destructive" disabled={busy || !selection.length} onClick={() => drop(selection, false)}>
           {t('Удалить выбранные правила ({count})', { count: selection.length })}
-        </button>
-        <button className="danger" disabled={busy || !selection.length || Boolean(batchUnavailable)}
-          title={batchUnavailable} onClick={() => drop(selection, true)}>
+        </Button>
+        <Button variant="destructive" disabled={busy || !selection.length || Boolean(batchUnavailable)} title={batchUnavailable} onClick={() => drop(selection, true)}>
           {t('Удалить правила ({rules}) на выбранных серверах ({hosts})', { rules: selection.length, hosts: selectedHostCount })}
-        </button>
+        </Button>
       </>}
-    </div>
-    <DataTable className={showSelection ? 'rules-table selectable-rules-table' : 'rules-table'}
+    </Actions>
+    <DataTable columns={[...(showSelection ? [1] : []), 4, 2, 2, 3, 2, 4]}
       headers={[...(showSelection ? [selectable ? selectAll : ''] : []), t('Цепочка / условия'), t('Протокол'), t('Порт'), t('Адрес'), t('Действие'), '']}>
       {rules.slice(current * size, (current + 1) * size).map((row, i) => {
         const managed = row.managed;
-        return <tr key={row.id + '/' + i}>
-          {showSelection && <td>{selectable && managed && <input type="checkbox" className="fleet-checkbox"
-            aria-label={t('Выбрать правило {number}', { number: current * size + i + 1 })}
-            checked={selected.has(managed.id)} disabled={busy}
-            onChange={(event) => select([managed], event.currentTarget.checked)} />}</td>}
-          <td>{row.chain}<details><summary>{managed?.comment || t('Условия')}</summary><code>{row.expression.slice(0, 1600)}</code></details></td>
-          <td>{row.protocol || '—'}</td><td>{row.port || '—'}</td>
-          <td>{managed?.docker && <small>{t('Разрешённые IP / CIDR')}</small>}{row.address || '—'}</td>
-          <td>{managed?.docker ? dockerAction : row.action}</td>
-          <td>{canWrite && managed && <div className="actions">
-            <button disabled={busy} onClick={() => {
+        return <TableRow key={row.id + '/' + i}>
+          {showSelection ? <Cell>{selectable && managed && <Checkbox checked={selected.has(managed.id)} disabled={busy}
+            onChange={(checked) => select([managed], checked)} layout={{ ariaLabel: t('Выбрать правило {number}', { number: current * size + i + 1 }) }} />}</Cell> : null}
+          <Cell><Text breakWord>{row.chain}</Text>
+            <RuleConditions title={managed?.comment || t('Условия')} expression={row.expression} />
+          </Cell>
+          <Cell>{row.protocol || '—'}</Cell><Cell>{row.port || '—'}</Cell>
+          <Cell>{managed?.docker && <Text variant="caption" tone="muted">{t('Разрешённые IP / CIDR')}</Text>}
+            <Text breakWord>{row.address || '—'}</Text>
+          </Cell>
+          <Cell>{managed?.docker ? dockerAction : row.action}</Cell>
+          <Cell>{canWrite && managed && <Actions>
+            <Button variant="outline" disabled={busy} onClick={() => {
               const position = managed.docker ? 0 : (firewall.managed ?? []).filter((rule) =>
                 !rule.docker && rule.direction === managed.direction).findIndex(({ id }) => id === managed.id) + 1;
               edit(managed, String(position));
-            }}>{t('Изменить')}</button>
-            <button disabled={busy} onClick={() => drop([managed], false)}>{t('Удалить')}</button>
-            {!managed.docker && <button disabled={busy} onClick={() => drop([managed], true)}>{t('Удалить на выбранных')}</button>}
-          </div>}</td>
-        </tr>;
+            }}>{t('Изменить')}</Button>
+            <Button variant="outline" disabled={busy} onClick={() => drop([managed], false)}>{t('Удалить')}</Button>
+            {!managed.docker && <Button variant="outline" disabled={busy} onClick={() => drop([managed], true)}>{t('Удалить на выбранных')}</Button>}
+          </Actions>}</Cell>
+        </TableRow>;
       })}
-      {!rules.length && <tr><td colSpan={showSelection ? 7 : 6}>{t('Правила не найдены')}</td></tr>}
+      {!rules.length && <TableRow><Cell>{t('Правила не найдены')}</Cell></TableRow>}
     </DataTable>
     <Pager count={rules.length} page={current} size={size} setPage={setPage} />
   </>;
+}
+
+function RuleConditions({ title, expression }: { title: string; expression: string }) {
+  const [open, setOpen] = useState(false);
+  return <Stack direction="col" gap={4}>
+    <Button size="xs" variant="ghost" onClick={() => setOpen(!open)} layout={{ ariaExpanded: open }}>{title}</Button>
+    {open && <Text variant="mono" preWrap breakWord selectable>{expression.slice(0, 1600)}</Text>}
+  </Stack>;
 }
 
 function Ports({ snapshot }: { snapshot: Snapshot }) {
@@ -246,14 +252,13 @@ function Ports({ snapshot }: { snapshot: Snapshot }) {
   }, [search, snapshot.listeners]);
   const current = Math.min(page, Math.max(0, Math.ceil(ports.length / size) - 1));
   return <>
-    <div className="filters"><input aria-label={t('Поиск по сокетам')} placeholder={t('Поиск по сокетам')} value={search}
-      onChange={(event) => { setPage(0); setSearch(event.currentTarget.value); }} /></div>
+    <Actions><Input placeholder={t('Поиск по сокетам')} value={search} onChange={(value) => { setPage(0); setSearch(value); }} layout={{ minWidth: 105, ariaLabel: t('Поиск по сокетам') }} /></Actions>
     {snapshot.issues.map(({ message, tone }, i) => <Notice key={i} tone={tone}>{message}</Notice>)}
     <DataTable headers={[t('Протокол'), t('Локальный адрес'), t('Порт'), t('Процесс'), 'PID', t('Пользователь')]}>
       {ports.slice(current * size, (current + 1) * size).map((row, i) =>
-        <tr key={i}><td>{row.protocol}</td><td>{row.address}</td><td>{row.port}</td>
-          <td>{row.process}</td><td>{row.pid}</td><td>{row.user}</td></tr>)}
-      {!ports.length && <tr><td colSpan={6}>{t('Слушающие порты не найдены')}</td></tr>}
+        <TableRow key={i}><Cell>{row.protocol}</Cell><Cell>{row.address}</Cell><Cell>{row.port}</Cell>
+          <Cell>{row.process}</Cell><Cell>{row.pid}</Cell><Cell>{row.user}</Cell></TableRow>)}
+      {!ports.length && <TableRow><Cell>{t('Слушающие порты не найдены')}</Cell></TableRow>}
     </DataTable>
     <Pager count={ports.length} page={current} size={size} setPage={setPage} />
   </>;

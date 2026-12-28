@@ -4,18 +4,18 @@ See LICENSE for the complete license text.
 Netcatty plugin packages
 ------------------------
 The vendored @netcatty/plugin-contract, @netcatty/plugin-sdk, and
-@netcatty/plugin-cli snapshots were built from Netcatty v1.2.4 and are
+@netcatty/plugin-cli snapshots were built from Netcatty v2.0.1-rc.3 and are
 licensed under GPL-3.0-or-later. The corresponding source and upstream
-build scripts are available at https://github.com/binaricat/Netcatty/tree/v1.2.4
+build scripts are available at https://github.com/binaricat/Netcatty/tree/v2.0.1-rc.3
 under packages/plugin-contract, packages/plugin-sdk, and packages/plugin-cli.
 
 MIT-licensed dependencies in the browser bundle
 -----------------------------------------------
-React, React DOM, and Scheduler
+React, React Reconciler, and Scheduler
 Copyright (c) Meta Platforms, Inc. and affiliates.
 
-@remote-dom/core
-Copyright 2020-present, Shopify Inc.
+fflate
+Copyright (c) 2023 Arjun Barrett
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

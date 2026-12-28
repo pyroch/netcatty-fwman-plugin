@@ -1,10 +1,11 @@
+import { Button, Grid, Input, Popover, Select, Stack, Text, Textarea } from '@netcatty/plugin-sdk/semantic-gpui';
+import { Actions, Checkbox, Field, Panel, SectionHeader } from './controls';
 import { useTranslation } from './i18n';
 import { useMemo, useState } from 'react';
-import { PluginPopover } from '@netcatty/plugin-sdk/host-react';
 import { actions, protocols, type DockerPort, type Draft, type Host, type Rule } from '../types';
 import type { Plan } from '../transaction';
 import { nftPolicy, ruleExpression } from '../rules';
-import { DataTable, Notice, Pager, RawText, hostName } from './parts';
+import { Cell, DataTable, Notice, Pager, RawText, TableRow, hostName } from './parts';
 
 export type Result = { host: Host; plan?: Plan; error?: string; deadline?: number; result?: string; warnings?: string[] };
 
@@ -18,7 +19,7 @@ function RuleMessages({ warnings = [], notes = [] }: { warnings?: string[]; note
   ];
   const current = Math.min(page, Math.max(0, Math.ceil(messages.length / size) - 1));
   return <>
-    {messages.length > size && <p>{t('Сообщений · {count}', { count: messages.length })}</p>}
+    {messages.length > size && <Text tone="muted" breakWord>{t('Сообщений · {count}', { count: messages.length })}</Text>}
     {messages.slice(current * size, (current + 1) * size).map(({ tone, text }) => <Notice key={text} tone={tone}>{text}</Notice>)}
     <Pager count={messages.length} page={current} setPage={setPage} size={size} />
   </>;
@@ -29,13 +30,13 @@ function RulePreview({ plan }: { plan: Plan }) {
   const [showPolicy, setShowPolicy] = useState(false);
   return <>
     <RawText text={changes(plan).join('\n')} />
-    <button className="link" aria-expanded={showPolicy} onClick={() => setShowPolicy(!showPolicy)}>
+    <Button variant="ghost" onClick={() => setShowPolicy(!showPolicy)} layout={{ ariaExpanded: showPolicy }}>
       {t('{before} → {after} правил FWMan · вся таблица до и после', { before: plan.before.length, after: plan.after.length })}
-    </button>
-    {showPolicy && <div className="compare-grid">
-      <div><h3>{t('До')}</h3><RawText text={nftPolicy(plan.before)} /></div>
-      <div><h3>{t('После')}</h3><RawText text={nftPolicy(plan.after)} /></div>
-    </div>}
+    </Button>
+    {showPolicy && <Grid columns={2} gap={12} minColumnWidth={210}>
+      <Stack direction="col" gap={8}><Text variant="h3" layout={{ role: "heading", headingLevel: 3 }}>{t('До')}</Text><RawText text={nftPolicy(plan.before)} /></Stack>
+      <Stack direction="col" gap={8}><Text variant="h3" layout={{ role: "heading", headingLevel: 3 }}>{t('После')}</Text><RawText text={nftPolicy(plan.after)} /></Stack>
+    </Grid>}
   </>;
 }
 
@@ -65,28 +66,23 @@ export function RuleAddMenu({ anchor, sources, busy, onClose, onCreate, onAddDoc
   const filtered = search ? sources.filter(({ host }) =>
     hostName(host).toLowerCase().includes(search) || host.metadata.hostname.toLowerCase().includes(search)) : sources;
   const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / pageSize) - 1));
-  return <PluginPopover anchor={anchor} open width={310} maxHeight={420} onClose={onClose}>
-    <div className="rule-add-menu" aria-label={t('Добавление правил')}>
-      <button type="button" disabled={busy} onClick={onCreate}>{t('Создать правило')}</button>
-      {onAddDocker && <button type="button" disabled={busy} onClick={onAddDocker}>{t('Ограничить порт Docker')}</button>}
-      <h3>{t('Скопировать правила с сервера')}</h3>
-      {(query || sources.length > pageSize) && <input type="search" aria-label={t('Поиск сервера-источника')}
-        placeholder={t('Имя или адрес сервера')} value={query} disabled={busy}
-        onChange={(event) => { setQuery(event.currentTarget.value); setPage(0); }} />}
-      {filtered.length ? <div className="rule-add-sources" key={search + ':' + currentPage}>
-        {filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(({ host, ruleCount }) =>
-          <button type="button" key={host.token} disabled={busy} onClick={() => onCopy(host)}>
-            <span>
-              <strong>{hostName(host)}</strong>
-              {hostName(host) !== host.metadata.hostname && <small>{host.metadata.hostname}</small>}
-            </span>
-            {ruleCount !== undefined && <small>{t('Правил · {count}', { count: ruleCount })}</small>}
-          </button>
-        )}
-      </div> : <p>{search ? t('Серверы не найдены.') : t('Нет доступных серверов-источников.')}</p>}
+  return <Popover anchor={anchor} open width={310} maxHeight={420} onClose={onClose}>
+    <Stack direction="col" gap={8} layout={{ p: 8, ariaLabel: t('Добавление правил') }}>
+      <Button variant="outline" disabled={busy} onClick={onCreate}>{t('Создать правило')}</Button>
+      {onAddDocker && <Button variant="outline" disabled={busy} onClick={onAddDocker}>{t('Ограничить порт Docker')}</Button>}
+      <Text variant="h3" layout={{ role: "heading", headingLevel: 3 }}>{t('Скопировать правила с сервера')}</Text>
+      {(query || sources.length > pageSize) && <Input type="search" placeholder={t('Имя или адрес сервера')} value={query} disabled={busy} onChange={(value) => { setQuery(value); setPage(0); }} layout={{ minWidth: 105, ariaLabel: t('Поиск сервера-источника') }} />}
+      {filtered.length ? <Stack direction="col" gap={4}>
+        {filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(({ host, ruleCount }) => {
+          const name = hostName(host);
+          const detail = ruleCount === undefined ? '' : ' · ' + t('Правил · {count}', { count: ruleCount });
+          return <Button variant="outline" key={host.token} disabled={busy} title={host.metadata.hostname}
+            onClick={() => onCopy(host)}>{name + detail}</Button>;
+        })}
+      </Stack> : <Text tone="muted" breakWord>{search ? t('Серверы не найдены.') : t('Нет доступных серверов-источников.')}</Text>}
       <Pager count={filtered.length} page={currentPage} setPage={setPage} size={pageSize} />
-    </div>
-  </PluginPopover>;
+    </Stack>
+  </Popover>;
 }
 
 export function CopyRuleSelection({ source, targets, rules, selected, busy, onSelect, onPreview, onCancel }: {
@@ -108,39 +104,35 @@ export function CopyRuleSelection({ source, targets, rules, selected, busy, onSe
   const current = Math.min(page, Math.max(0, Math.ceil(filtered.length / size) - 1));
   const checked = filtered.filter(({ rule }) => selected.has(rule.id)).length;
   const allChecked = filtered.length > 0 && checked === filtered.length;
-  const selectAll = <input type="checkbox" className="fleet-checkbox" aria-label={t('Выбрать все найденные правила')}
-    checked={allChecked} aria-checked={checked && !allChecked ? 'mixed' : allChecked} disabled={busy || !filtered.length}
-    onChange={(event) => onSelect(filtered.map(({ rule }) => rule.id), event.currentTarget.checked)} />;
-  return <section className="card">
-    <header className="section-head">
-      <div>
-        <h2>{t('Выберите правила для копирования')}</h2>
-        <p>{t('Источник · {source}', { source: hostName(source) })}</p>
-        <p>{t('Получатели · {targets}', { targets: targets.map(hostName).join(', ') })}</p>
-      </div>
-      <div className="actions">
-        <button className="primary" disabled={busy || !selected.size} onClick={onPreview}>{t('Предпросмотр копирования')}</button>
-        <button disabled={busy} onClick={onCancel}>{t('Отмена')}</button>
-      </div>
-    </header>
-    <div className="filters">
-      <input type="search" aria-label={t('Поиск правил для копирования')} placeholder={t('Поиск по порту, IP или действию')}
-        value={query} disabled={busy} onChange={(event) => { setQuery(event.currentTarget.value); setPage(0); }} />
-      <span role="status">{t('Выбрано {selected} из {total}', { selected: selected.size, total: rules.length })}</span>
-    </div>
-    <DataTable className="copy-rules-table" headers={[selectAll, t('Цепочка'), t('Правило')]}>
+  const selectAll = <Checkbox checked={allChecked} mixed={checked > 0 && !allChecked} disabled={busy || !filtered.length}
+    onChange={(checked) => onSelect(filtered.map(({ rule }) => rule.id), checked)} layout={{ ariaLabel: t('Выбрать все найденные правила') }} />;
+  return <Panel>
+    <SectionHeader>
+      <Stack direction="col" gap={8}>
+        <Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{t('Выберите правила для копирования')}</Text>
+        <Text tone="muted" breakWord>{t('Источник · {source}', { source: hostName(source) })}</Text>
+        <Text tone="muted" breakWord>{t('Получатели · {targets}', { targets: targets.map(hostName).join(', ') })}</Text>
+      </Stack>
+      <Actions>
+        <Button variant="primary" disabled={busy || !selected.size} onClick={onPreview}>{t('Предпросмотр копирования')}</Button>
+        <Button variant="outline" disabled={busy} onClick={onCancel}>{t('Отмена')}</Button>
+      </Actions>
+    </SectionHeader>
+    <Actions>
+      <Input type="search" placeholder={t('Поиск по порту, IP или действию')} value={query} disabled={busy} onChange={(value) => { setQuery(value); setPage(0); }} layout={{ minWidth: 105, ariaLabel: t('Поиск правил для копирования') }} />
+      <Text layout={{ role: "status" }}>{t('Выбрано {selected} из {total}', { selected: selected.size, total: rules.length })}</Text>
+    </Actions>
+    <DataTable columns={[1, 3, 10]} headers={[selectAll, t('Цепочка'), t('Правило')]}>
       {filtered.slice(current * size, (current + 1) * size).map(({ rule, number, chain, expression }) =>
-        <tr key={rule.id}>
-          <td><input type="checkbox" className="fleet-checkbox" aria-label={t('Перенести правило {number}', { number })}
-            checked={selected.has(rule.id)} disabled={busy}
-            onChange={(event) => onSelect([rule.id], event.currentTarget.checked)} /></td>
-          <td>{chain}</td>
-          <td><code>{expression}</code></td>
-        </tr>)}
-      {!filtered.length && <tr><td colSpan={3}>{t('Правила не найдены.')}</td></tr>}
+        <TableRow key={rule.id}>
+          <Cell><Checkbox checked={selected.has(rule.id)} disabled={busy} onChange={(checked) => onSelect([rule.id], checked)} layout={{ ariaLabel: t('Перенести правило {number}', { number }) }} /></Cell>
+          <Cell>{chain}</Cell>
+          <Cell><Text variant="mono" preWrap breakWord selectable>{expression}</Text></Cell>
+        </TableRow>)}
+      {!filtered.length && <TableRow><Cell>{t('Правила не найдены.')}</Cell></TableRow>}
     </DataTable>
     <Pager count={filtered.length} page={current} setPage={setPage} size={size} />
-  </section>;
+  </Panel>;
 }
 
 export function RuleEditor({ initial, initialDropOthers, hosts, interfaces, busy, published, multiSource, onCancel, onPreview }: {
@@ -153,67 +145,67 @@ export function RuleEditor({ initial, initialDropOthers, hosts, interfaces, busy
   const [dropOthers, setDropOthers] = useState(initialDropOthers);
   const change = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const field = (label: string, key: 'ports' | 'source' | 'destination' | 'comment' | 'position', hint?: string) =>
-    <label>{label}<input value={draft[key]} placeholder={hint} onChange={(event) => change(key, event.currentTarget.value)} /></label>;
-  const sourcesField = <label>{t('Разрешённые IP / CIDR')}
-    <textarea rows={2} value={draft.source} placeholder="203.0.113.7, 203.0.113.8"
-      aria-describedby="fwman-sources-hint" onChange={(event) => change('source', event.currentTarget.value)} />
-    <small id="fwman-sources-hint">{t('Укажите адреса по одному на строку или через запятую.')}</small>
-  </label>;
-  const iface = (label: string, key: 'input' | 'output') => <label>{label}
-    <select value={draft[key]} onChange={(event) => change(key, event.currentTarget.value)}>
-      <option value="">{published ? t('Выберите интерфейс') : t('Любой')}</option>
-      {[...new Set([...interfaces, draft[key]])].filter((name) => name && (!published || name !== 'lo'))
-        .map((name) => <option key={name}>{name}</option>)}
-    </select>
-  </label>;
-  if (published) return <section className="card">
-    <h2>{t('Ограничение порта Docker')}</h2>
-    <p>{hosts.map(hostName).join(', ')}</p>
-    <p>{t('Остальные источники будут заблокированы на выбранном интерфейсе для всех семейств, в которых опубликован порт.')}</p>
-    <div className="form-grid">
-      <label>{t('Опубликованный порт')} <select value={draft.ports ? draft.protocol + '/' + draft.ports : ''}
-        onChange={(event) => {
-          const [protocol, ports] = event.currentTarget.value.split('/');
+    <Field label={label}><Input value={draft[key]} placeholder={hint} onChange={(value) => change(key, value)} layout={{ ariaLabel: label }} /></Field>;
+  const sourcesLabel = t('Разрешённые IP / CIDR');
+  const sourcesField = <Field label={sourcesLabel}>
+    <Textarea rows={2} value={draft.source} placeholder="203.0.113.7, 203.0.113.8" onChange={(value) => change('source', value)}
+      layout={{ ariaLabel: sourcesLabel }} />
+    <Text variant="caption" tone="muted">{t('Укажите адреса по одному на строку или через запятую.')}</Text>
+  </Field>;
+  const iface = (label: string, key: 'input' | 'output') => <Field label={label}>
+    <Select value={draft[key]} onChange={(value) => change(key, value)} layout={{ ariaLabel: label }} options={[
+      { value: '', label: published ? t('Выберите интерфейс') : t('Любой') },
+      ...[...new Set([...interfaces, draft[key]])].filter((name) => name && (!published || name !== 'lo'))
+        .map((name) => ({ value: name, label: name })),
+    ]} />
+  </Field>;
+  if (published) return <Panel>
+    <Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{t('Ограничение порта Docker')}</Text>
+    <Text tone="muted" breakWord>{hosts.map(hostName).join(', ')}</Text>
+    <Text tone="muted" breakWord>{t('Остальные источники будут заблокированы на выбранном интерфейсе для всех семейств, в которых опубликован порт.')}</Text>
+    <Grid columns={3} gap={12} minColumnWidth={210}>
+      <Field label={t('Опубликованный порт')}><Select value={draft.ports ? draft.protocol + '/' + draft.ports : ''}
+        layout={{ ariaLabel: t('Опубликованный порт') }} onChange={(value) => {
+          const [protocol, ports] = value.split('/');
           setDraft((current) => ({ ...current, protocol: protocol === 'udp' ? 'udp' : 'tcp', ports: ports ?? '' }));
-        }}>
-        <option value="">{t('Выберите опубликованный порт')}</option>
-        {published.map(({ port, protocol, addresses }) => <option key={protocol + '/' + port} value={protocol + '/' + port}>
-          {port + '/' + protocol + ' — ' + addresses.join(', ')}
-        </option>)}
-      </select></label>
+        }} options={[
+          { value: '', label: t('Выберите опубликованный порт') },
+          ...published.map(({ port, protocol, addresses }) => ({
+            value: protocol + '/' + port, label: port + '/' + protocol + ' — ' + addresses.join(', '),
+          })),
+        ]} /></Field>
       {sourcesField}
       {iface(t('Входящий интерфейс'), 'input')}
-    </div>
-    <div className="actions">
-      <button className="primary" disabled={busy || !draft.ports || !draft.input || !draft.source.trim()}
-        onClick={() => onPreview(draft)}>{t('Проверить изменения')}</button>
-      <button disabled={busy} onClick={onCancel}>{t('Отмена')}</button>
-    </div>
-  </section>;
+    </Grid>
+    <Actions>
+      <Button variant="primary" disabled={busy || !draft.ports || !draft.input || !draft.source.trim()} onClick={() => onPreview(draft)}>{t('Проверить изменения')}</Button>
+      <Button variant="outline" disabled={busy} onClick={onCancel}>{t('Отмена')}</Button>
+    </Actions>
+  </Panel>;
   const eligible = multiSource && draft.direction === 'input' && draft.action === 'accept' &&
     (draft.protocol === 'tcp' || draft.protocol === 'udp');
   const restricted = eligible && dropOthers;
-  return <section className="card">
-    <h2>{t('Правило nftables')}</h2>
-    <p>{hosts.map(hostName).join(', ')}</p>
-    <div className="form-grid">
-      <label>{t('Направление')} <select value={draft.direction} onChange={(event) => {
-        const direction = event.currentTarget.value as Draft['direction'];
+  return <Panel>
+    <Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{t('Правило nftables')}</Text>
+    <Text tone="muted" breakWord>{hosts.map(hostName).join(', ')}</Text>
+    <Grid columns={3} gap={12} minColumnWidth={210}>
+      <Field label={t('Направление')}><Select value={draft.direction} layout={{ ariaLabel: t('Направление') }} onChange={(value) => {
+        const direction = value as Draft['direction'];
         setDropOthers(false);
         setDraft((prev) => ({ ...prev, direction, input: direction === 'output' ? '' : prev.input,
           output: direction === 'input' ? '' : prev.output, position: '' }));
-      }}><option value="input">{t('Входящий')}</option><option value="output">{t('Исходящий')}</option><option value="forward">{t('Транзит')}</option></select></label>
-      <label>{t('Действие')} <select value={draft.action} onChange={(event) => {
+      }} options={[
+        { value: 'input', label: t('Входящий') }, { value: 'output', label: t('Исходящий') }, { value: 'forward', label: t('Транзит') },
+      ]} /></Field>
+      <Field label={t('Действие')}><Select value={draft.action} layout={{ ariaLabel: t('Действие') }} onChange={(value) => {
         setDropOthers(false);
-        change('action', event.currentTarget.value as Draft['action']);
-      }}>
-        {actions.map((action) => <option key={action} value={action}>{action[0].toUpperCase() + action.slice(1)}</option>)}
-      </select></label>
-      <label>{t('Протокол')} <select value={draft.protocol} onChange={(event) => {
-        const protocol = event.currentTarget.value as Draft['protocol'];
+        change('action', value as Draft['action']);
+      }} options={actions.map((value) => ({ value, label: value[0].toUpperCase() + value.slice(1) }))} /></Field>
+      <Field label={t('Протокол')}><Select value={draft.protocol} layout={{ ariaLabel: t('Протокол') }} onChange={(value) => {
+        const protocol = value as Draft['protocol'];
         if (protocol !== 'tcp' && protocol !== 'udp') setDropOthers(false);
         setDraft((prev) => ({ ...prev, protocol, ports: protocol === 'tcp' || protocol === 'udp' ? prev.ports : '' }));
-      }}>{protocols.map((protocol) => <option key={protocol} value={protocol}>{protocol === 'any' ? t('Любой') : protocol.toUpperCase()}</option>)}</select></label>
+      }} options={protocols.map((value) => ({ value, label: value === 'any' ? t('Любой') : value.toUpperCase() }))} /></Field>
       {(draft.protocol === 'tcp' || draft.protocol === 'udp') && field(t('Порты назначения'), 'ports', '443, 8000-8010')}
       {eligible ? sourcesField : field(t('Источник IP / CIDR'), 'source', t('Например, 192.0.2.0/24'))}
       {field(t('Назначение IP / CIDR'), 'destination', t('Например, 2001:db8::/32'))}
@@ -221,19 +213,16 @@ export function RuleEditor({ initial, initialDropOthers, hosts, interfaces, busy
       {draft.direction !== 'input' && iface(t('Исходящий интерфейс'), 'output')}
       {field(t('Комментарий'), 'comment')}
       {!restricted && field(t('Позиция в цепочке'), 'position', t('В конец'))}
-    </div>
-    {eligible && <div>
-      <label className="check"><input type="checkbox" checked={dropOthers}
-        aria-describedby={restricted ? 'fwman-drop-hint' : undefined}
-        onChange={(event) => setDropOthers(event.currentTarget.checked)} /> {t('DROP для остальных')}</label>
-      {restricted && <small id="fwman-drop-hint">{t('Укажите порты и разрешённые адреса. Правила будут добавлены в начало входящей цепочки FWMan.')}</small>}
-    </div>}
-    <div className="actions">
-      <button className="primary" disabled={busy || (restricted && (!draft.ports.trim() || !draft.source.trim()))}
-        onClick={() => onPreview(draft, eligible && draft.source.trim() ? { dropOthers } : undefined)}>{t('Проверить изменения')}</button>
-      <button disabled={busy} onClick={onCancel}>{t('Отмена')}</button>
-    </div>
-  </section>;
+    </Grid>
+    {eligible && <Stack direction="col" gap={8}>
+      <Checkbox checked={dropOthers} onChange={setDropOthers} label={t('DROP для остальных')} />
+      {restricted && <Text variant="caption" tone="muted">{t('Укажите порты и разрешённые адреса. Правила будут добавлены в начало входящей цепочки FWMan.')}</Text>}
+    </Stack>}
+    <Actions>
+      <Button variant="primary" disabled={busy || (restricted && (!draft.ports.trim() || !draft.source.trim()))} onClick={() => onPreview(draft, eligible && draft.source.trim() ? { dropOthers } : undefined)}>{t('Проверить изменения')}</Button>
+      <Button variant="outline" disabled={busy} onClick={onCancel}>{t('Отмена')}</Button>
+    </Actions>
+  </Panel>;
 }
 
 export function ChangePanel({ results, busy, copySource, apply, confirm, cancel, close }: {
@@ -244,45 +233,45 @@ export function ChangePanel({ results, busy, copySource, apply, confirm, cancel,
   const pending = results.filter(({ deadline, result }) => deadline && !result);
   const reset = results.some(({ plan }) => plan?.reset);
   const previewTitle = reset ? 'Предпросмотр сброса' : copySource ? 'Предпросмотр копирования' : 'Предпросмотр изменений';
-  return <section className="card">
-    <header className="section-head">
-      <div><h2>{apply ? t(previewTitle) : t('Результаты применения')}</h2>
-        {copySource && <p>{t('Источник · {source}', { source: copySource })}</p>}
-        <p>{apply ? (reset ? t('Сначала FWMan временно удалит свои правила. Подтверждение сброса удалит сохранённую конфигурацию и службу загрузки.') :
+  return <Panel>
+    <SectionHeader>
+      <Stack direction="col" gap={8}><Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{apply ? t(previewTitle) : t('Результаты применения')}</Text>
+        {copySource && <Text tone="muted" breakWord>{t('Источник · {source}', { source: copySource })}</Text>}
+        <Text tone="muted" breakWord>{apply ? (reset ? t('Сначала FWMan временно удалит свои правила. Подтверждение сброса удалит сохранённую конфигурацию и службу загрузки.') :
           t('Сначала запускается пробное применение. Если загрузка правил ещё не настроена, FWMan настроит её при первом сохранении.')) :
-          t('До подтверждения работает серверный таймер. По истечении срока сервер вернёт прежние правила.')}</p>
-      </div>
-      <div className="actions">
-        {apply && <button className="primary" disabled={busy || !results.some(({ plan }) => plan)} onClick={apply}>
-          {reset ? t('Начать пробный сброс') : t('Применить временно')}</button>}
+          t('До подтверждения работает серверный таймер. По истечении срока сервер вернёт прежние правила.')}</Text>
+      </Stack>
+      <Actions>
+        {apply && <Button variant="primary" disabled={busy || !results.some(({ plan }) => plan)} onClick={apply}>
+          {reset ? t('Начать пробный сброс') : t('Применить временно')}</Button>}
         {pending.length > 1 && <>
-          <button className="primary" disabled={busy} onClick={() => confirm(pending)}>
+          <Button variant="primary" disabled={busy} onClick={() => confirm(pending)}>
             {reset ? t('Подтвердить сброс на всех') : t('Сохранить все пробные изменения')}
-          </button>
-          <button disabled={busy} onClick={() => cancel(pending)}>{t('Откатить все')}</button>
+          </Button>
+          <Button variant="outline" disabled={busy} onClick={() => cancel(pending)}>{t('Откатить все')}</Button>
         </>}
-        <button disabled={busy || pending.length > 0} onClick={close}>{t(apply ? 'Изменить выбор' : 'Закрыть')}</button>
-      </div>
-    </header>
+        <Button variant="outline" disabled={busy || pending.length > 0} onClick={close}>{t(apply ? 'Изменить выбор' : 'Закрыть')}</Button>
+      </Actions>
+    </SectionHeader>
     {results.map((item) => {
       const { host, plan, error, deadline, result, warnings } = item;
-      return <div className="change-row" key={host.token}>
-        <strong>{hostName(host)}</strong>
+      return <Stack direction="col" gap={8} key={host.token} layout={{ border: "top", pt: 8 }}>
+        <Text weight="semibold">{hostName(host)}</Text>
         {error && <Notice tone="error">{error}</Notice>}
-        {result && (error ? <p>{message(result)}</p> : <Notice tone={plan ? 'success' : 'info'}>{result}</Notice>)}
+        {result && (error ? <Text tone="muted" breakWord>{message(result)}</Text> : <Notice tone={plan ? 'success' : 'info'}>{result}</Notice>)}
         {warnings && <RuleMessages warnings={warnings} />}
-        {!apply && plan && !deadline && !result && <p role="status">{t('Пробное применение…')}</p>}
-        {plan && <div key={plan.id}>
+        {!apply && plan && !deadline && !result && <Text tone="muted" breakWord layout={{ role: "status" }}>{t('Пробное применение…')}</Text>}
+        {plan && <Stack direction="col" gap={8} key={plan.id}>
           <RuleMessages warnings={plan.warnings} notes={plan.notes} />
           {apply && <RulePreview plan={plan} />}
-        </div>}
-        {deadline && !result && <div className="actions">
-          <span>{t('Подтвердите до {time}', { time: new Date(deadline).toLocaleTimeString(language) })}</span>
-          <button className="primary" disabled={busy} onClick={() => confirm([item])}>
-            {plan?.reset ? t('Подтвердить сброс') : t('Сохранить')}</button>
-          <button disabled={busy} onClick={() => cancel([item])}>{t('Откатить')}</button>
-        </div>}
-      </div>;
+        </Stack>}
+        {deadline && !result && <Actions>
+          <Text>{t('Подтвердите до {time}', { time: new Date(deadline).toLocaleTimeString(language) })}</Text>
+          <Button variant="primary" disabled={busy} onClick={() => confirm([item])}>
+            {plan?.reset ? t('Подтвердить сброс') : t('Сохранить')}</Button>
+          <Button variant="outline" disabled={busy} onClick={() => cancel([item])}>{t('Откатить')}</Button>
+        </Actions>}
+      </Stack>;
     })}
-  </section>;
+  </Panel>;
 }

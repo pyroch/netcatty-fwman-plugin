@@ -1,6 +1,6 @@
 {
   "name": "fwman",
-  "version": "0.1.73",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-or-later",
@@ -14,14 +14,13 @@
   "dependencies": {
     "@netcatty/plugin-contract": "file:vendor/netcatty-plugin-contract-0.1.0-internal.1.tgz",
     "@netcatty/plugin-sdk": "file:vendor/netcatty-plugin-sdk-0.1.0-internal.1.tgz",
-    "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "fflate": "0.8.2",
+    "react": "19.2.4"
   },
   "devDependencies": {
     "@netcatty/plugin-cli": "file:vendor/netcatty-plugin-cli-0.1.0-internal.1.tgz",
     "@types/node": "24.10.0",
     "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3",
     "esbuild": "0.27.2",
     "tsx": "4.21.0",
     "typescript": "5.9.3"

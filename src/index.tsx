@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { definePlugin, type PluginContext } from '@netcatty/plugin-sdk';
-import { registerHostReactView } from '@netcatty/plugin-sdk/host-react';
+import { bindEnvironment, registerHostReactView } from '@netcatty/plugin-sdk/semantic-gpui';
 import { Workbench } from './ui/Workbench';
 import { languageFor, LanguageContext } from './ui/i18n';
-import css from './ui/theme.css';
 
 function LocalizedWorkbench({ context }: { context: PluginContext }) {
   const [language, setLanguage] = useState(() => languageFor(context.environment.locale));
@@ -17,8 +16,9 @@ function LocalizedWorkbench({ context }: { context: PluginContext }) {
 
 export default definePlugin({
   activate(context) {
+    bindEnvironment(context.views, context.environment, context.clipboard);
     context.subscriptions.add(
-      registerHostReactView(context.views, 'io.github.fwman.page', () => <LocalizedWorkbench context={context} />, css),
+      registerHostReactView(context.views, 'io.github.fwman.page', () => <LocalizedWorkbench context={context} />),
     );
   },
 });

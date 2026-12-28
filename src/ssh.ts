@@ -1,4 +1,5 @@
 import type { PluginContext } from '@netcatty/plugin-sdk';
+import { gzipSync } from 'fflate';
 
 export function shellQuote(value: string) {
   return "'" + value.replaceAll("'", "'\"'\"'") + "'";
@@ -52,8 +53,7 @@ export class Ssh {
     const plain = shellCommand(script, root);
     if (!compress && encoder.encode(plain).length <= limit) return { command: plain, compressed: false };
 
-    const stream = new Blob([script]).stream().pipeThrough(new CompressionStream('gzip'));
-    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    const bytes = gzipSync(encoder.encode(script), { mtime: 0 });
     if (bytes.length <= limit) {
       const payload = btoa(String.fromCharCode(...bytes));
       const command = shellCommand([

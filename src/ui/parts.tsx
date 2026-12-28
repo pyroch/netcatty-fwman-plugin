@@ -1,6 +1,7 @@
+import { Box, Button, ScrollArea, Stack, Text } from '@netcatty/plugin-sdk/semantic-gpui';
+import { Checkbox } from './controls';
 import { useTranslation, type Language } from './i18n';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import { Children, createContext, useContext, useState, type ReactNode } from 'react';
 import type { Firewall, Host, Snapshot } from '../types';
 
 const stateLabel = { active: 'Активен', inactive: 'Неактивен', unknown: 'Не определён' } as const;
@@ -17,19 +18,18 @@ export function Notice({ children, tone = 'info', onDismiss }: {
 }) {
   const { message, t } = useTranslation();
   const content = typeof children === 'string' ? message(children) : children;
-  const role = tone === 'error' ? 'alert' : 'status';
-  return <div className={'notice ' + tone + (onDismiss ? ' dismissible' : '')}
-    role={onDismiss ? undefined : role}>
-    {onDismiss ? <>
-      <span role={role}>{content}</span>
-      <button type="button" className="notice-dismiss" aria-label={t('Закрыть уведомление')}
-        onClick={onDismiss}>×</button>
-    </> : content}
-  </div>;
+  const surface = { info: 'muted', warning: 'warning-soft', error: 'danger-soft', success: 'success-soft' } as const;
+  return <Box surface={surface[tone]} radius="sm" layout={{ p: 8 }}>
+    <Stack direction="row" align="start" gap={8}>
+      <Text breakWord layout={{ flex: 1, minWidth: 0, role: tone === 'error' ? 'alert' : 'status' }}>{content}</Text>
+      {onDismiss && <Button variant="ghost" size="xs" onClick={onDismiss} layout={{ ariaLabel: t('Закрыть уведомление') }}>×</Button>}
+    </Stack>
+  </Box>;
 }
 
 function StatusDot({ status, label }: { status: Firewall['status']; label: string }) {
-  return <span className={'status-dot ' + status} role="img" aria-label={label} title={label} />;
+  const tone = { active: 'success', inactive: 'muted', unknown: 'warning' } as const;
+  return <Text tone={tone[status]} layout={{ ariaLabel: label, tooltip: label }}>●</Text>;
 }
 
 export function State({ firewall }: { firewall: Firewall }) {
@@ -44,12 +44,31 @@ export function FwmanServiceState({ installed }: { installed?: boolean }) {
     label={t(installed ? 'Установлена' : 'Не установлена')} />;
 }
 
-export function DataTable({ headers, children, className }: { headers: readonly ReactNode[]; children: ReactNode; className?: string }) {
-  return <div className="table-wrap">
-    <table className={className}><thead><tr>{headers.map((header, i) => <th key={i} scope="col">{header}</th>)}</tr></thead>
-      <tbody>{children}</tbody>
-    </table>
-  </div>;
+const TableColumns = createContext<number[] | undefined>(undefined);
+
+export function DataTable({ headers, children, columns }: { headers: readonly ReactNode[]; children: ReactNode; columns?: number[] }) {
+  return <Box border="all" radius="md" layout={{ width: '100%' }}>
+    <TableColumns.Provider value={columns}>
+      <TableRow header>{headers.map((header, index) => <Cell key={index} header>{header}</Cell>)}</TableRow>
+      {children}
+    </TableColumns.Provider>
+  </Box>;
+}
+
+export function TableRow({ children, header }: { children: ReactNode; header?: boolean }) {
+  const columns = useContext(TableColumns);
+  return <Stack direction="row" align="start" gap={4}
+    layout={{ width: '100%', px: 6, py: 4, border: 'bottom', surface: header ? 'muted' : 'transparent' }}>
+    {Children.map(Children.toArray(children), (child, index) =>
+      <Box layout={{ flex: columns?.[index] ?? 1, minWidth: 0 }}>{child}</Box>)}
+  </Stack>;
+}
+
+export function Cell({ children, header }: { children: ReactNode; header?: boolean }) {
+  const text = typeof children === 'string' || typeof children === 'number';
+  return <Stack direction="col" gap={2} layout={{ minWidth: 0, p: 3 }}>
+    {text ? <Text size="sm" weight={header ? 'semibold' : 'normal'} breakWord>{children}</Text> : children}
+  </Stack>;
 }
 
 export function Pager({ count, page, setPage, size }: {
@@ -58,11 +77,11 @@ export function Pager({ count, page, setPage, size }: {
   const { t } = useTranslation();
   const pages = Math.ceil(count / size);
   if (pages <= 1) return null;
-  return <div className="pager">
-    <button disabled={page === 0} onClick={() => setPage(page - 1)}>{t('Назад')}</button>
-    <span>{page + 1} / {pages}</span>
-    <button disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{t('Далее')}</button>
-  </div>;
+  return <Stack direction="row" align="center" justify="end" gap={8}>
+    <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>{t('Назад')}</Button>
+    <Text>{page + 1} / {pages}</Text>
+    <Button variant="outline" disabled={page + 1 >= pages} onClick={() => setPage(page + 1)}>{t('Далее')}</Button>
+  </Stack>;
 }
 
 export function RawText({ text }: { text: string }) {
@@ -71,7 +90,9 @@ export function RawText({ text }: { text: string }) {
   const size = 14_000;
   const page = Math.min(offset, Math.max(0, Math.ceil(text.length / size) - 1));
   return <>
-    <pre className="raw">{text.slice(page * size, (page + 1) * size) || t('Нет данных')}</pre>
+    <ScrollArea axis="y" layout={{ maxHeight: 390, p: 8, surface: 'muted', radius: 'sm' }}>
+      <Text variant="mono" preWrap breakWord selectable>{text.slice(page * size, (page + 1) * size) || t('Нет данных')}</Text>
+    </ScrollArea>
     <Pager count={text.length} page={page} size={size} setPage={setOffset} />
   </>;
 }
@@ -91,35 +112,33 @@ export function FleetTable({ hosts, snapshots, errors, checks, toggle, toggleAll
   const current = Math.min(page, Math.max(0, Math.ceil(hosts.length / size) - 1));
   const allChecked = hosts.length > 0 && hosts.every(({ token }) => checks.has(token));
   const someChecked = hosts.some(({ token }) => checks.has(token));
-  const selectAll = <input type="checkbox" className="fleet-checkbox"
-    aria-label={t('Выбрать все серверы в списке')} aria-checked={someChecked && !allChecked ? 'mixed' : allChecked}
-    title={t('Выбрать или снять выделение всех серверов по текущему фильтру')}
-    checked={allChecked} disabled={!hosts.length} onChange={(event) => toggleAll(event.currentTarget.checked)} />;
+  const selectAll = <Checkbox mixed={someChecked && !allChecked} checked={allChecked} disabled={!hosts.length}
+    onChange={toggleAll} layout={{ ariaLabel: t('Выбрать все серверы в списке'),
+      tooltip: t('Выбрать или снять выделение всех серверов по текущему фильтру') }} />;
   return <>
-    <DataTable className="fleet-table" headers={[selectAll, t('Сервер / адрес'), t('ОС'), 'Firewall',
+    <DataTable columns={[1, 5, 3, 3, 2, 2, 3]} headers={[selectAll, t('Сервер / адрес'), t('ОС'), 'Firewall',
       t('Служба FWMan'), t('Правила FWMan'), t('Синхронизация')]}>
       {hosts.slice(current * size, (current + 1) * size).map((host) => {
         const { token, metadata } = host;
         const snapshot = snapshots[token];
-        return <tr key={token}>
-          <td><input type="checkbox" className="fleet-checkbox" aria-label={t('Выбрать {host}', { host: hostName(host) })}
-            checked={checks.has(token)} onChange={() => toggle(token)} /></td>
-          <td>
-            <button className="link" onClick={() => open(token)}>{hostName(host)}</button>
-            <small>{metadata.hostname}{metadata.port ? ':' + metadata.port : ''}</small>
-            {snapshot?.ssh.local && snapshot.ssh.local !== metadata.hostname && <small>{snapshot.ssh.local}</small>}
-          </td>
-          <td>{snapshot?.os || metadata.os || '—'}</td>
-          <td>
-            {errors[token] ? <span className="ssh-error" title={message(errors[token])}>{t('Ошибка SSH')}</span> :
+        return <TableRow key={token}>
+          <Cell><Checkbox checked={checks.has(token)} onChange={() => toggle(token)} layout={{ ariaLabel: t('Выбрать {host}', { host: hostName(host) }) }} /></Cell>
+          <Cell>
+            <Button variant="ghost" onClick={() => open(token)}>{hostName(host)}</Button>
+            <Text variant="caption" tone="muted">{metadata.hostname}{metadata.port ? ':' + metadata.port : ''}</Text>
+            {snapshot?.ssh.local && snapshot.ssh.local !== metadata.hostname && <Text variant="caption" tone="muted">{snapshot.ssh.local}</Text>}
+          </Cell>
+          <Cell>{snapshot?.os || metadata.os || '—'}</Cell>
+          <Cell>
+            {errors[token] ? <Text layout={{ tooltip: message(errors[token]) }}>{t('Ошибка SSH')}</Text> :
               snapshot?.firewalls.length ? snapshot.firewalls.map((fw) =>
-                <small className="backend-label" key={fw.backend}>{fw.backend} <State firewall={fw} /></small>) :
+                <Stack direction="row" align="center" gap={4} key={fw.backend}>{fw.backend} <State firewall={fw} /></Stack>) :
                 snapshot ? t('Не обнаружен') : '—'}
-          </td>
-          <td><FwmanServiceState installed={errors[token] ? undefined : snapshot?.fwmanServiceInstalled} /></td>
-          <td>{fwmanRuleCount(snapshot, errors[token]) ?? '—'}</td>
-          <td>{time(snapshot?.at, language)}</td>
-        </tr>;
+          </Cell>
+          <Cell><FwmanServiceState installed={errors[token] ? undefined : snapshot?.fwmanServiceInstalled} /></Cell>
+          <Cell>{fwmanRuleCount(snapshot, errors[token]) ?? '—'}</Cell>
+          <Cell>{time(snapshot?.at, language)}</Cell>
+        </TableRow>;
       })}
     </DataTable>
     <Pager count={hosts.length} page={current} size={size} setPage={setPage} />

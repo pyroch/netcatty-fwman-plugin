@@ -3,9 +3,9 @@ import { writeFile } from 'node:fs/promises';
 
 const { manifest } = await validateTarget('dist/package');
 const compatibility = checkPluginCompatibility(manifest, {
-  netcattyVersion: '1.2.4',
-  apiVersion: '0.1.0-internal.1',
-  features: ['views.host-drawn', 'views.vault-pages', 'vault.host-actions',
+  netcattyVersion: '2.0.1-rc.3',
+  apiVersion: '0.2.0',
+  features: ['views.host-drawn', 'views.host-drawn.v2', 'views.vault-pages', 'vault.host-actions',
     'vault.host-exec', 'vault.host-probe', 'host.interactions'],
 });
 if (!compatibility.compatible) throw new Error(compatibility.errors.join('\n'));

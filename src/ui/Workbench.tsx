@@ -1,5 +1,7 @@
+import { Button, Input, ScrollArea, Select, Stack, Text } from '@netcatty/plugin-sdk/semantic-gpui';
+import { Actions, SectionHeader } from './controls';
 import { useTranslation } from './i18n';
-import { useEffect, useRef, useState } from 'react';
+import { Activity, useEffect, useRef, useState } from 'react';
 import type { PluginContext } from '@netcatty/plugin-sdk';
 import { inspectHost, writeAvailability } from '../adapters';
 import { hostIdentity, resolveHosts, uniqueHosts } from '../hosts';
@@ -11,7 +13,7 @@ import type { Backup, Draft, EventRecord, Host, Rule, Snapshot } from '../types'
 import { ChangePanel, CopyRuleSelection, RuleAddMenu, RuleEditor } from './ChangePanel';
 import type { Result } from './ChangePanel';
 import { Server } from './Server';
-import { DataTable, FleetTable, Notice, fwmanRuleCount, hostName, time } from './parts';
+import { Cell, DataTable, FleetTable, Notice, Pager, TableRow, fwmanRuleCount, hostName, time } from './parts';
 
 type Editor = { targets: Host[]; draft: Draft; dropOthers: boolean; original?: Rule; docker?: boolean };
 type CopyDraft = { source: Host; targets: Host[]; rules: Rule[]; selected: Set<string> };
@@ -41,6 +43,7 @@ export function Workbench({ context }: { context: PluginContext }) {
   const [copySource, setCopySource] = useState('');
   const [backups, setBackups] = useState<Backup[]>([]);
   const [history, setHistory] = useState<EventRecord[]>([]);
+  const [historyPage, setHistoryPage] = useState(0);
   const locked = useRef(true);
   const syncRequests = useRef(new Map<string, { view: 'full' | 'summary' }>());
   const refreshRequests = useRef(new Set<string>());
@@ -434,19 +437,19 @@ export function Workbench({ context }: { context: PluginContext }) {
   }
 
   const interfaces = editor?.targets.flatMap(({ token }) => snapshots[token]?.interfaces ?? []) ?? [];
+  const historyPageSize = 20;
 
-  return <main className="fwman">
-    <header className="top">
-      <h1>{t('Файрвол')}</h1>
-      <nav className="tabs" aria-label={t('Файрвол')}>
-        <button aria-pressed={mode === 'fleet' || mode === 'server'}
-          disabled={activePanel} onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('Серверы')}</button>
-        <button aria-pressed={mode === 'history'} disabled={activePanel}
-          onClick={() => { setAddMenu(undefined); setMode('history'); }}>{t('История')}</button>
-      </nav>
-      {activity && <span className="activity" role="status">{message(activity)}</span>}
-    </header>
-    <div className="content">
+  return <Stack direction="col" layout={{ height: "100%", surface: "background" }}>
+    <Stack direction="row" align="center" wrap gap={16} layout={{ px: 20, py: 8, border: "bottom" }}>
+      <Text variant="h1" layout={{ role: "heading", headingLevel: 1 }}>{t('Файрвол')}</Text>
+      <Stack direction="row" align="center" wrap gap={6} layout={{ role: "navigation", ariaLabel: t('Файрвол') }}>
+        <Button variant="outline" active={mode === 'fleet' || mode === 'server'} disabled={activePanel} onClick={() => { setAddMenu(undefined); setMode('fleet'); }} layout={{ ariaPressed: mode === 'fleet' || mode === 'server' }}>{t('Серверы')}</Button>
+        <Button variant="outline" active={mode === 'history'} disabled={activePanel} onClick={() => { setAddMenu(undefined); setMode('history'); }} layout={{ ariaPressed: mode === 'history' }}>{t('История')}</Button>
+      </Stack>
+      {activity && <Text layout={{ role: "status" }}>{message(activity)}</Text>}
+    </Stack>
+    <ScrollArea axis="y" layout={{ flex: 1, minHeight: 0 }}>
+      <Stack direction="col" gap={10} layout={{ p: 16 }}>
       {failure && <Notice tone="error" onDismiss={() => setFailure('')}>{failure}</Notice>}
       {warning && <Notice tone="warning" onDismiss={() => setWarning('')}>{warning}</Notice>}
       {temporaryNotice && <Notice tone={temporaryNotice.tone} onDismiss={() => setTemporaryNotice(undefined)}>{temporaryNotice.text}</Notice>}
@@ -460,44 +463,42 @@ export function Workbench({ context }: { context: PluginContext }) {
         initialDropOthers={editor.dropOthers} multiSource={!editor.original}
         published={editor.docker ? snapshots[editor.targets[0].token]?.docker?.ports ?? [] : undefined}
         onCancel={() => setEditor(undefined)} onPreview={(draft, allowlist) => previewEditor(editor, draft, allowlist)} />}
-      {!activePanel && mode === 'fleet' && <section>
-        <header className="section-head">
-          <div><h2>{t('Серверы')}</h2><p>{t('{hosts} добавлено · {selected} выбрано', { hosts: hosts.length, selected: chosen.length })}</p></div>
-          <div className="actions">
-            <button disabled={isBusy || refreshTargets.every(({ token }) => refreshing.has(token))}
-              onClick={() => refresh(refreshTargets)}>{t('Синхронизировать')}</button>
-            <button className="primary" disabled={isBusy} onClick={addHosts}>{t('Выбрать в Vault')}</button>
-          </div>
-        </header>
+      {!activePanel && mode === 'fleet' && <Stack direction="col" gap={10}>
+        <SectionHeader>
+          <Stack direction="col" gap={8}><Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{t('Серверы')}</Text><Text tone="muted" breakWord>{t('{hosts} добавлено · {selected} выбрано', { hosts: hosts.length, selected: chosen.length })}</Text></Stack>
+          <Actions>
+            <Button variant="outline" disabled={isBusy || refreshTargets.every(({ token }) => refreshing.has(token))} onClick={() => refresh(refreshTargets)}>{t('Синхронизировать')}</Button>
+            <Button variant="primary" disabled={isBusy} onClick={addHosts}>{t('Выбрать в Vault')}</Button>
+          </Actions>
+        </SectionHeader>
         {hosts.length ? <>
-          <div className="filters server-toolbar">
-            <input aria-label={t('Поиск серверов')} placeholder={t('Поиск по имени, IP и ОС')} value={filter}
-              onChange={(event) => setFilter(event.currentTarget.value)} />
-            <select aria-label={t('Состояние firewall')} value={state} onChange={(event) => setState(event.currentTarget.value)}>
-              <option value="">{t('Все состояния')}</option><option value="active">{t('Активен')}</option>
-              <option value="inactive">{t('Неактивен')}</option><option value="errors">{t('Ошибки')}</option>
-            </select>
-            <button id="fwman-add-actions" className="primary" disabled={isBusy || !chosen.length} aria-expanded={addActionsExpanded}
-              onClick={() => { setFailure(''); setAddMenu(addActionsExpanded ? undefined : 'fleet'); }}>{t('Добавить на выбранных')}</button>
+          <Actions>
+            <Input placeholder={t('Поиск по имени, IP и ОС')} value={filter} onChange={(value) => setFilter(value)} layout={{ minWidth: 105, ariaLabel: t('Поиск серверов') }} />
+            <Select value={state} onChange={setState} layout={{ ariaLabel: t('Состояние firewall'), minWidth: 140 }} options={[
+              { value: '', label: t('Все состояния') }, { value: 'active', label: t('Активен') },
+              { value: 'inactive', label: t('Неактивен') }, { value: 'errors', label: t('Ошибки') },
+            ]} />
+            <Button variant="primary" anchorId="fwman-add-actions" disabled={isBusy || !chosen.length} onClick={() => { setFailure(''); setAddMenu(addActionsExpanded ? undefined : 'fleet'); }} layout={{ ariaExpanded: addActionsExpanded }}>{t('Добавить на выбранных')}</Button>
             {addActionsExpanded && <RuleAddMenu anchor="fwman-add-actions" sources={ruleSources(chosen)}
               busy={isBusy} onClose={() => setAddMenu(undefined)} onCreate={() => openEditor(chosen)}
               onCopy={(source) => chooseCopyRules(source, chosen)} />}
-            <button className="danger" disabled={isBusy || !chosen.length} onClick={() => prepare(chosen, { kind: 'reset' })}>
+            <Button variant="destructive" disabled={isBusy || !chosen.length} onClick={() => prepare(chosen, { kind: 'reset' })}>
               {t('Сбросить правила выбранных')}
-            </button>
-            <button className="danger" disabled={isBusy || !chosen.length} onClick={() => removeHosts(chosen)}>{t('Убрать выбранных из FWMan')}</button>
-          </div>
+            </Button>
+            <Button variant="destructive" disabled={isBusy || !chosen.length} onClick={() => removeHosts(chosen)}>{t('Убрать выбранных из FWMan')}</Button>
+          </Actions>
           {filtered.length ? <FleetTable hosts={filtered} snapshots={snapshots} errors={errors} checks={checked}
             toggle={toggle} toggleAll={toggleAll}
             open={(token) => {
               setSelected(token);
               setMode('server');
               loadDetails(hosts.filter((host) => host.token === token));
-            }} /> : <p>{t('Серверы не найдены.')}</p>}
-        </> : <p>{t('Выберите сохранённые SSH-хосты из Vault.')}</p>}
-      </section>}
-      {mode === 'server' && selectedHost && <div className={activePanel ? 'server-panel-hidden' : undefined}>
-        <button className="link" onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('← Все серверы')}</button>
+            }} /> : <Text tone="muted" breakWord>{t('Серверы не найдены.')}</Text>}
+        </> : <Text tone="muted" breakWord>{t('Выберите сохранённые SSH-хосты из Vault.')}</Text>}
+      </Stack>}
+      {mode === 'server' && selectedHost && <Activity mode={activePanel ? 'hidden' : 'visible'}>
+        <Stack direction="col" gap={8}>
+        <Button variant="ghost" onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('← Все серверы')}</Button>
         <Server key={selectedHost.token} host={selectedHost} snapshot={snapshots[selectedHost.token]}
           failure={errors[selectedHost.token]} busy={isBusy} backups={backups.filter(({ host }) => host === hostIdentity(selectedHost))}
           selectedHostCount={chosen.length}
@@ -516,14 +517,18 @@ export function Workbench({ context }: { context: PluginContext }) {
           backup={() => backup(selectedHost)} restore={(item) => prepare([selectedHost], { kind: 'restore', rules: item.rules })}
           deleteBackup={(item) => deleteBackup(selectedHost, item)}
           copy={copy} />
-      </div>}
-      {!activePanel && mode === 'history' && <section>
-        <header className="section-head"><h2>{t('История операций')}</h2></header>
-        <DataTable headers={[t('Время'), t('Сервер'), t('Результат')]}>
-          {history.map((entry, i) => <tr key={i}><td>{time(entry.at, language)}</td><td>{entry.host}</td><td>{message(entry.message)}</td></tr>)}
-          {!history.length && <tr><td colSpan={3}>{t('Операций пока нет')}</td></tr>}
+        </Stack>
+      </Activity>}
+      {!activePanel && mode === 'history' && <Stack direction="col" gap={10}>
+        <SectionHeader><Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{t('История операций')}</Text></SectionHeader>
+        <DataTable columns={[2, 2, 5]} headers={[t('Время'), t('Сервер'), t('Результат')]}>
+          {history.slice(historyPage * historyPageSize, (historyPage + 1) * historyPageSize).map((entry, i) =>
+            <TableRow key={i}><Cell>{time(entry.at, language)}</Cell><Cell>{entry.host}</Cell><Cell>{message(entry.message)}</Cell></TableRow>)}
+          {!history.length && <TableRow><Cell>{t('Операций пока нет')}</Cell></TableRow>}
         </DataTable>
-      </section>}
-    </div>
-  </main>;
+        <Pager count={history.length} page={historyPage} setPage={setHistoryPage} size={historyPageSize} />
+      </Stack>}
+      </Stack>
+    </ScrollArea>
+  </Stack>;
 }
