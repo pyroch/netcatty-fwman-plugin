@@ -1,11 +1,11 @@
-import { Button, Grid, Input, Popover, Select, Stack, Text, Textarea } from '@netcatty/plugin-sdk/semantic-gpui';
-import { Actions, Checkbox, Field, Panel, SectionHeader } from './controls';
+import { Button, Popover, Stack } from '@netcatty/plugin-sdk/semantic-gpui';
+import { Actions, Checkbox, Field, Input, LinkButton, Panel, ResponsiveGrid, ScrollPane, SectionHeader, Select, Text, Textarea } from './controls';
 import { useTranslation } from './i18n';
 import { useMemo, useState } from 'react';
 import { actions, protocols, type DockerPort, type Draft, type Host, type Rule } from '../types';
 import type { Plan } from '../transaction';
 import { nftPolicy, ruleExpression } from '../rules';
-import { Cell, DataTable, Notice, Pager, RawText, TableRow, hostName } from './parts';
+import { Cell, DataTable, Notice, Pager, RawText, TableRow, clockTime, hostName } from './parts';
 
 export type Result = { host: Host; plan?: Plan; error?: string; deadline?: number; result?: string; warnings?: string[] };
 
@@ -30,13 +30,13 @@ function RulePreview({ plan }: { plan: Plan }) {
   const [showPolicy, setShowPolicy] = useState(false);
   return <>
     <RawText text={changes(plan).join('\n')} />
-    <Button variant="ghost" onClick={() => setShowPolicy(!showPolicy)} layout={{ ariaExpanded: showPolicy }}>
+    <LinkButton expanded={showPolicy} onClick={() => setShowPolicy(!showPolicy)}>
       {t('{before} → {after} правил FWMan · вся таблица до и после', { before: plan.before.length, after: plan.after.length })}
-    </Button>
-    {showPolicy && <Grid columns={2} gap={12} minColumnWidth={210}>
-      <Stack direction="col" gap={8}><Text variant="h3" layout={{ role: "heading", headingLevel: 3 }}>{t('До')}</Text><RawText text={nftPolicy(plan.before)} /></Stack>
-      <Stack direction="col" gap={8}><Text variant="h3" layout={{ role: "heading", headingLevel: 3 }}>{t('После')}</Text><RawText text={nftPolicy(plan.after)} /></Stack>
-    </Grid>}
+    </LinkButton>
+    {showPolicy && <ResponsiveGrid>
+      <Stack direction="col" layout={{ minWidth: 0 }}><Text variant="h3" layout={{ role: 'heading', headingLevel: 3 }}>{t('До')}</Text><RawText text={nftPolicy(plan.before)} /></Stack>
+      <Stack direction="col" layout={{ minWidth: 0 }}><Text variant="h3" layout={{ role: 'heading', headingLevel: 3 }}>{t('После')}</Text><RawText text={nftPolicy(plan.after)} /></Stack>
+    </ResponsiveGrid>}
   </>;
 }
 
@@ -72,14 +72,26 @@ export function RuleAddMenu({ anchor, sources, busy, onClose, onCreate, onAddDoc
       {onAddDocker && <Button variant="outline" disabled={busy} onClick={onAddDocker}>{t('Ограничить порт Docker')}</Button>}
       <Text variant="h3" layout={{ role: "heading", headingLevel: 3 }}>{t('Скопировать правила с сервера')}</Text>
       {(query || sources.length > pageSize) && <Input type="search" placeholder={t('Имя или адрес сервера')} value={query} disabled={busy} onChange={(value) => { setQuery(value); setPage(0); }} layout={{ minWidth: 105, ariaLabel: t('Поиск сервера-источника') }} />}
-      {filtered.length ? <Stack direction="col" gap={4}>
+      {filtered.length ? <ScrollPane axis="y" layout={{ maxHeight: 240 }}>
+        <Stack direction="col" gap={2}>
         {filtered.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map(({ host, ruleCount }) => {
           const name = hostName(host);
-          const detail = ruleCount === undefined ? '' : ' · ' + t('Правил · {count}', { count: ruleCount });
-          return <Button variant="outline" key={host.token} disabled={busy} title={host.metadata.hostname}
-            onClick={() => onCopy(host)}>{name + detail}</Button>;
+          return <Button variant="plain" key={host.token} disabled={busy} onClick={() => onCopy(host)}
+            layout={{ width: '100%', px: 8, py: 6, minWidth: 0, opacity: busy ? 0.48 : 1,
+              tabIndex: 0, ariaLabel: name }}>
+            <Stack direction="row" justify="between" align="center" gap={12} layout={{ minWidth: 0 }}>
+              <Stack direction="col" layout={{ flex: 1, minWidth: 0 }}>
+                <Text weight="semibold">{name}</Text>
+                {name !== host.metadata.hostname && <Text variant="caption" tone="muted">{host.metadata.hostname}</Text>}
+              </Stack>
+              {ruleCount !== undefined && <Text variant="caption" tone="muted" noWrap>
+                {t('Правил · {count}', { count: ruleCount })}
+              </Text>}
+            </Stack>
+          </Button>;
         })}
-      </Stack> : <Text tone="muted" breakWord>{search ? t('Серверы не найдены.') : t('Нет доступных серверов-источников.')}</Text>}
+        </Stack>
+      </ScrollPane> : <Text tone="muted">{search ? t('Серверы не найдены.') : t('Нет доступных серверов-источников.')}</Text>}
       <Pager count={filtered.length} page={currentPage} setPage={setPage} size={pageSize} />
     </Stack>
   </Popover>;
@@ -119,10 +131,11 @@ export function CopyRuleSelection({ source, targets, rules, selected, busy, onSe
       </Actions>
     </SectionHeader>
     <Actions>
-      <Input type="search" placeholder={t('Поиск по порту, IP или действию')} value={query} disabled={busy} onChange={(value) => { setQuery(value); setPage(0); }} layout={{ minWidth: 105, ariaLabel: t('Поиск правил для копирования') }} />
+      <Input type="search" placeholder={t('Поиск по порту, IP или действию')} value={query} disabled={busy}
+        onChange={(value) => { setQuery(value); setPage(0); }} layout={{ width: 230, ariaLabel: t('Поиск правил для копирования') }} />
       <Text layout={{ role: "status" }}>{t('Выбрано {selected} из {total}', { selected: selected.size, total: rules.length })}</Text>
     </Actions>
-    <DataTable columns={[1, 3, 10]} headers={[selectAll, t('Цепочка'), t('Правило')]}>
+    <DataTable columns={[{ width: 35 }, 3, 10]} headers={[selectAll, t('Цепочка'), t('Правило')]}>
       {filtered.slice(current * size, (current + 1) * size).map(({ rule, number, chain, expression }) =>
         <TableRow key={rule.id}>
           <Cell><Checkbox checked={selected.has(rule.id)} disabled={busy} onChange={(checked) => onSelect([rule.id], checked)} layout={{ ariaLabel: t('Перенести правило {number}', { number }) }} /></Cell>
@@ -163,7 +176,7 @@ export function RuleEditor({ initial, initialDropOthers, hosts, interfaces, busy
     <Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{t('Ограничение порта Docker')}</Text>
     <Text tone="muted" breakWord>{hosts.map(hostName).join(', ')}</Text>
     <Text tone="muted" breakWord>{t('Остальные источники будут заблокированы на выбранном интерфейсе для всех семейств, в которых опубликован порт.')}</Text>
-    <Grid columns={3} gap={12} minColumnWidth={210}>
+    <ResponsiveGrid>
       <Field label={t('Опубликованный порт')}><Select value={draft.ports ? draft.protocol + '/' + draft.ports : ''}
         layout={{ ariaLabel: t('Опубликованный порт') }} onChange={(value) => {
           const [protocol, ports] = value.split('/');
@@ -176,7 +189,7 @@ export function RuleEditor({ initial, initialDropOthers, hosts, interfaces, busy
         ]} /></Field>
       {sourcesField}
       {iface(t('Входящий интерфейс'), 'input')}
-    </Grid>
+    </ResponsiveGrid>
     <Actions>
       <Button variant="primary" disabled={busy || !draft.ports || !draft.input || !draft.source.trim()} onClick={() => onPreview(draft)}>{t('Проверить изменения')}</Button>
       <Button variant="outline" disabled={busy} onClick={onCancel}>{t('Отмена')}</Button>
@@ -188,7 +201,7 @@ export function RuleEditor({ initial, initialDropOthers, hosts, interfaces, busy
   return <Panel>
     <Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{t('Правило nftables')}</Text>
     <Text tone="muted" breakWord>{hosts.map(hostName).join(', ')}</Text>
-    <Grid columns={3} gap={12} minColumnWidth={210}>
+    <ResponsiveGrid>
       <Field label={t('Направление')}><Select value={draft.direction} layout={{ ariaLabel: t('Направление') }} onChange={(value) => {
         const direction = value as Draft['direction'];
         setDropOthers(false);
@@ -213,7 +226,7 @@ export function RuleEditor({ initial, initialDropOthers, hosts, interfaces, busy
       {draft.direction !== 'input' && iface(t('Исходящий интерфейс'), 'output')}
       {field(t('Комментарий'), 'comment')}
       {!restricted && field(t('Позиция в цепочке'), 'position', t('В конец'))}
-    </Grid>
+    </ResponsiveGrid>
     {eligible && <Stack direction="col" gap={8}>
       <Checkbox checked={dropOthers} onChange={setDropOthers} label={t('DROP для остальных')} />
       {restricted && <Text variant="caption" tone="muted">{t('Укажите порты и разрешённые адреса. Правила будут добавлены в начало входящей цепочки FWMan.')}</Text>}
@@ -266,7 +279,7 @@ export function ChangePanel({ results, busy, copySource, apply, confirm, cancel,
           {apply && <RulePreview plan={plan} />}
         </Stack>}
         {deadline && !result && <Actions>
-          <Text>{t('Подтвердите до {time}', { time: new Date(deadline).toLocaleTimeString(language) })}</Text>
+          <Text>{t('Подтвердите до {time}', { time: clockTime(new Date(deadline), language) })}</Text>
           <Button variant="primary" disabled={busy} onClick={() => confirm([item])}>
             {plan?.reset ? t('Подтвердить сброс') : t('Сохранить')}</Button>
           <Button variant="outline" disabled={busy} onClick={() => cancel([item])}>{t('Откатить')}</Button>

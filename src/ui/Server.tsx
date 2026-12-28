@@ -1,15 +1,24 @@
-import { Button, Grid, Input, Select, Stack, Text } from '@netcatty/plugin-sdk/semantic-gpui';
-import { Actions, Checkbox, SectionHeader } from './controls';
+import { Box, Button, Stack } from '@netcatty/plugin-sdk/semantic-gpui';
+import { Actions, Checkbox, Input, LinkButton, ResponsiveGrid, SectionHeader, Select, TabButton, Text } from './controls';
 import { useTranslation } from './i18n';
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import type { Backup, Backend, Firewall, Host, Rule, Snapshot } from '../types';
-import { Cell, DataTable, FwmanServiceState, Notice, Pager, RawText, State, TableRow, hostName, time } from './parts';
+import { BackendStatus, Cell, DataTable, FwmanServiceState, Notice, Pager, RawText, TableRow, hostName, time } from './parts';
 import { RuleAddMenu } from './ChangePanel';
 import { writeAvailability } from '../adapters';
 import { matchesPort } from '../rules';
 
 const tabs = ['Обзор', 'Правила', 'Слушающие порты', 'Исходная конфигурация', 'Резервные копии'] as const;
 type Tab = typeof tabs[number];
+
+function OverviewCard({ label, children }: { label: string; children: ReactNode }) {
+  return <Box border="all" radius="md" layout={{ minWidth: 0, p: 12, radiusPx: 8 }}>
+    <Stack direction="col" gap={3} layout={{ minWidth: 0 }}>
+      <Text tone="muted">{label}</Text>
+      {typeof children === 'string' ? <Text layout={{ width: '100%' }} selectable>{children}</Text> : children}
+    </Stack>
+  </Box>;
+}
 
 export function Server({ host, snapshot, failure, busy, backups, refresh, refreshing, remove, reset, addDocker, edit, drop, backup,
   restore, deleteBackup, copy, addMenu, toggleAdd, selectedHostCount }: {
@@ -41,7 +50,10 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
   const showRuleSelection = canWriteNftables && visibleFirewalls.some((fw) => fw.backend === 'nftables' && fw.managed?.length);
   return <Stack direction="col" gap={10}>
     <SectionHeader>
-      <Stack direction="col" gap={8}><Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{hostName(host)}</Text><Text tone="muted" breakWord>{host.metadata.hostname} · {snapshot?.os || host.metadata.os || t('ОС не определена')}</Text></Stack>
+      <Stack direction="col" gap={4} layout={{ minWidth: 0 }}>
+        <Text variant="h2" layout={{ role: 'heading', headingLevel: 2 }}>{hostName(host)}</Text>
+        <Text tone="muted">{host.metadata.hostname + ' · ' + (snapshot?.os || host.metadata.os || t('ОС не определена'))}</Text>
+      </Stack>
       <Actions>
         <Button variant="primary" anchorId="fwman-server-add-actions" disabled={busy} onClick={toggleAdd} layout={{ ariaExpanded: Boolean(addMenu) }}>{t('Добавить правило')}</Button>
         <Button variant="outline" disabled={busy || refreshing} onClick={refresh}>{t(refreshing ? 'Проверка сервера…' : 'Проверить сервер')}</Button>
@@ -53,7 +65,7 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
       onAddDocker={canWriteNftables && snapshot?.docker?.ports.length ? addDocker : undefined} />}
     {failure && <Notice tone="error">{failure}</Notice>}
     <Stack direction="row" align="center" wrap gap={6} layout={{ role: "navigation", ariaLabel: t('Сведения о сервере') }}>
-      {tabs.map((name) => <Button variant="outline" active={tab === name} key={name} onClick={() => setTab(name)} layout={{ ariaPressed: tab === name }}>{t(name)}</Button>)}
+      {tabs.map((name) => <TabButton active={tab === name} key={name} onClick={() => setTab(name)}>{t(name)}</TabButton>)}
     </Stack>
     {showBackendFilter && <Actions>
       <Select value={backend} layout={{ ariaLabel: 'Backend', minWidth: 140 }} onChange={(value) => setBackend(value as Backend | '')}
@@ -63,16 +75,19 @@ export function Server({ host, snapshot, failure, busy, backups, refresh, refres
     </Actions>}
     {tab === 'Обзор' && <>
       {snapshot ? <>
-        <Grid columns={3} minColumnWidth={175} gap={10}>
-          <Stack direction="col" gap={8}><Text tone="muted" size="sm">{t('Синхронизация')}</Text><Stack direction="row" wrap gap={6}>{time(snapshot.at, language)}</Stack></Stack>
-          <Stack direction="col" gap={8}><Text tone="muted" size="sm">{t('Интерфейсы')}</Text><Stack direction="row" wrap gap={6}>{snapshot.interfaces.join(', ') || '—'}</Stack></Stack>
-          <Stack direction="col" gap={8}><Text tone="muted" size="sm">{t('IP-адреса')}</Text><Stack direction="row" wrap gap={6}>{snapshot.addresses.join(', ') || '—'}</Stack></Stack>
-          <Stack direction="col" gap={8}><Text tone="muted" size="sm">Backend</Text><Stack direction="row" wrap gap={6}>{firewalls.length ? firewalls.map((fw) =>
-            <Stack direction="row" align="center" gap={4} key={fw.backend}>{fw.backend} <State firewall={fw} /></Stack>) : t('Не обнаружен')}</Stack></Stack>
-          <Stack direction="col" gap={8}><Text tone="muted" size="sm">{t('Служба FWMan')}</Text><Stack direction="row" wrap gap={6}>
-            <FwmanServiceState installed={failure ? undefined : snapshot.fwmanServiceInstalled} />
-          </Stack></Stack>
-        </Grid>
+        <ResponsiveGrid>
+          <OverviewCard label={t('Синхронизация')}>{time(snapshot.at, language)}</OverviewCard>
+          <OverviewCard label={t('Интерфейсы')}>{snapshot.interfaces.join(', ') || '—'}</OverviewCard>
+          <OverviewCard label={t('IP-адреса')}>{snapshot.addresses.join(', ') || '—'}</OverviewCard>
+          <OverviewCard label="Backend">{firewalls.length ? <Stack direction="row" wrap gap={5}>
+            {firewalls.map((fw) => <BackendStatus key={fw.backend} firewall={fw} />)}
+          </Stack> : t('Не обнаружен')}</OverviewCard>
+          <OverviewCard label={t('Служба FWMan')}>
+            <Stack direction="row" align="center" layout={{ minHeight: 19 }}>
+              <FwmanServiceState installed={failure ? undefined : snapshot.fwmanServiceInstalled} />
+            </Stack>
+          </OverviewCard>
+        </ResponsiveGrid>
         {writeError && <Notice tone="warning">{writeError}</Notice>}
         {snapshot.issues.map(({ message: issue, tone }, i) => <Notice key={i} tone={tone}>{issue}</Notice>)}
         {snapshot.dockerError && <Notice tone="error">{t('Публикации Docker · {detail}', { detail: message(snapshot.dockerError) })}</Notice>}
@@ -176,11 +191,12 @@ function Rules({ firewall, canWrite, busy, showSelection, selectedHostCount, edi
   }
   const selectAll = <Checkbox checked={allChecked} mixed={selection.length > 0 && !allChecked}
     disabled={busy || !matching.length} onChange={(checked) => select(matching, checked)} layout={{ ariaLabel: t('Выбрать все найденные правила') }} />;
-  const field = (label: string, value: string, change: (text: string) => void) =>
-    <Input placeholder={label} value={value} onChange={(value) => { setPage(0); setSelected(new Set()); change(value); }} layout={{ minWidth: 105, ariaLabel: label }} />;
+  const field = (label: string, value: string, change: (text: string) => void, width = 110) =>
+    <Input placeholder={label} value={value} onChange={(value) => { setPage(0); setSelected(new Set()); change(value); }}
+      layout={{ width, ariaLabel: label }} />;
   return <>
     <Actions>
-      {field(t('Поиск по правилам'), search, setSearch)}
+      {field(t('Поиск по правилам'), search, setSearch, 190)}
       {field(t('Протокол'), protocol, setProtocol)}
       {field(t('Порт'), port, setPort)}
       {field('IP / CIDR', address, setAddress)}
@@ -201,7 +217,7 @@ function Rules({ firewall, canWrite, busy, showSelection, selectedHostCount, edi
         </Button>
       </>}
     </Actions>
-    <DataTable columns={[...(showSelection ? [1] : []), 4, 2, 2, 3, 2, 4]}
+    <DataTable minWidth={660} columns={[...(showSelection ? [{ width: 35 }] : []), 4, 2, 2, 3, 2, 4]}
       headers={[...(showSelection ? [selectable ? selectAll : ''] : []), t('Цепочка / условия'), t('Протокол'), t('Порт'), t('Адрес'), t('Действие'), '']}>
       {rules.slice(current * size, (current + 1) * size).map((row, i) => {
         const managed = row.managed;
@@ -236,7 +252,7 @@ function Rules({ firewall, canWrite, busy, showSelection, selectedHostCount, edi
 function RuleConditions({ title, expression }: { title: string; expression: string }) {
   const [open, setOpen] = useState(false);
   return <Stack direction="col" gap={4}>
-    <Button size="xs" variant="ghost" onClick={() => setOpen(!open)} layout={{ ariaExpanded: open }}>{title}</Button>
+    <LinkButton expanded={open} onClick={() => setOpen(!open)}>{title}</LinkButton>
     {open && <Text variant="mono" preWrap breakWord selectable>{expression.slice(0, 1600)}</Text>}
   </Stack>;
 }
@@ -252,7 +268,8 @@ function Ports({ snapshot }: { snapshot: Snapshot }) {
   }, [search, snapshot.listeners]);
   const current = Math.min(page, Math.max(0, Math.ceil(ports.length / size) - 1));
   return <>
-    <Actions><Input placeholder={t('Поиск по сокетам')} value={search} onChange={(value) => { setPage(0); setSearch(value); }} layout={{ minWidth: 105, ariaLabel: t('Поиск по сокетам') }} /></Actions>
+    <Actions><Input placeholder={t('Поиск по сокетам')} value={search} onChange={(value) => { setPage(0); setSearch(value); }}
+      layout={{ width: 190, ariaLabel: t('Поиск по сокетам') }} /></Actions>
     {snapshot.issues.map(({ message, tone }, i) => <Notice key={i} tone={tone}>{message}</Notice>)}
     <DataTable headers={[t('Протокол'), t('Локальный адрес'), t('Порт'), t('Процесс'), 'PID', t('Пользователь')]}>
       {ports.slice(current * size, (current + 1) * size).map((row, i) =>

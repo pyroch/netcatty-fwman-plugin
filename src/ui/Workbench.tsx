@@ -1,5 +1,5 @@
-import { Button, Input, ScrollArea, Select, Stack, Text } from '@netcatty/plugin-sdk/semantic-gpui';
-import { Actions, SectionHeader } from './controls';
+import { Button, Stack } from '@netcatty/plugin-sdk/semantic-gpui';
+import { Actions, Input, LinkButton, ScrollPane, SectionHeader, Select, TabButton, Text } from './controls';
 import { useTranslation } from './i18n';
 import { Activity, useEffect, useRef, useState } from 'react';
 import type { PluginContext } from '@netcatty/plugin-sdk';
@@ -13,7 +13,7 @@ import type { Backup, Draft, EventRecord, Host, Rule, Snapshot } from '../types'
 import { ChangePanel, CopyRuleSelection, RuleAddMenu, RuleEditor } from './ChangePanel';
 import type { Result } from './ChangePanel';
 import { Server } from './Server';
-import { Cell, DataTable, FleetTable, Notice, Pager, TableRow, fwmanRuleCount, hostName, time } from './parts';
+import { Cell, DataTable, FleetTable, Notice, TableRow, fwmanRuleCount, hostName, time } from './parts';
 
 type Editor = { targets: Host[]; draft: Draft; dropOthers: boolean; original?: Rule; docker?: boolean };
 type CopyDraft = { source: Host; targets: Host[]; rules: Rule[]; selected: Set<string> };
@@ -43,7 +43,6 @@ export function Workbench({ context }: { context: PluginContext }) {
   const [copySource, setCopySource] = useState('');
   const [backups, setBackups] = useState<Backup[]>([]);
   const [history, setHistory] = useState<EventRecord[]>([]);
-  const [historyPage, setHistoryPage] = useState(0);
   const locked = useRef(true);
   const syncRequests = useRef(new Map<string, { view: 'full' | 'summary' }>());
   const refreshRequests = useRef(new Set<string>());
@@ -437,19 +436,20 @@ export function Workbench({ context }: { context: PluginContext }) {
   }
 
   const interfaces = editor?.targets.flatMap(({ token }) => snapshots[token]?.interfaces ?? []) ?? [];
-  const historyPageSize = 20;
 
   return <Stack direction="col" layout={{ height: "100%", surface: "background" }}>
-    <Stack direction="row" align="center" wrap gap={16} layout={{ px: 20, py: 8, border: "bottom" }}>
+    <Stack direction="row" align="center" wrap gap={20} layout={{ minHeight: 48, pl: 20, pr: 54, border: 'bottom' }}>
       <Text variant="h1" layout={{ role: "heading", headingLevel: 1 }}>{t('Файрвол')}</Text>
       <Stack direction="row" align="center" wrap gap={6} layout={{ role: "navigation", ariaLabel: t('Файрвол') }}>
-        <Button variant="outline" active={mode === 'fleet' || mode === 'server'} disabled={activePanel} onClick={() => { setAddMenu(undefined); setMode('fleet'); }} layout={{ ariaPressed: mode === 'fleet' || mode === 'server' }}>{t('Серверы')}</Button>
-        <Button variant="outline" active={mode === 'history'} disabled={activePanel} onClick={() => { setAddMenu(undefined); setMode('history'); }} layout={{ ariaPressed: mode === 'history' }}>{t('История')}</Button>
+        <TabButton active={mode !== 'history'} disabled={activePanel}
+          onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('Серверы')}</TabButton>
+        <TabButton active={mode === 'history'} disabled={activePanel}
+          onClick={() => { setAddMenu(undefined); setMode('history'); }}>{t('История')}</TabButton>
       </Stack>
-      {activity && <Text layout={{ role: "status" }}>{message(activity)}</Text>}
+      {activity && <Text tone="muted" layout={{ role: 'status', ml: 'auto' }}>{message(activity)}</Text>}
     </Stack>
-    <ScrollArea axis="y" layout={{ flex: 1, minHeight: 0 }}>
-      <Stack direction="col" gap={10} layout={{ p: 16 }}>
+    <ScrollPane axis="y" layout={{ flex: 1, minHeight: 0 }}>
+      <Stack direction="col" gap={12} layout={{ p: 20, minWidth: 0, flexShrink: 0 }}>
       {failure && <Notice tone="error" onDismiss={() => setFailure('')}>{failure}</Notice>}
       {warning && <Notice tone="warning" onDismiss={() => setWarning('')}>{warning}</Notice>}
       {temporaryNotice && <Notice tone={temporaryNotice.tone} onDismiss={() => setTemporaryNotice(undefined)}>{temporaryNotice.text}</Notice>}
@@ -465,7 +465,10 @@ export function Workbench({ context }: { context: PluginContext }) {
         onCancel={() => setEditor(undefined)} onPreview={(draft, allowlist) => previewEditor(editor, draft, allowlist)} />}
       {!activePanel && mode === 'fleet' && <Stack direction="col" gap={10}>
         <SectionHeader>
-          <Stack direction="col" gap={8}><Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{t('Серверы')}</Text><Text tone="muted" breakWord>{t('{hosts} добавлено · {selected} выбрано', { hosts: hosts.length, selected: chosen.length })}</Text></Stack>
+          <Stack direction="col" gap={4} layout={{ minWidth: 0 }}>
+            <Text variant="h2" layout={{ role: 'heading', headingLevel: 2 }}>{t('Серверы')}</Text>
+            <Text tone="muted">{t('{hosts} добавлено · {selected} выбрано', { hosts: hosts.length, selected: chosen.length })}</Text>
+          </Stack>
           <Actions>
             <Button variant="outline" disabled={isBusy || refreshTargets.every(({ token }) => refreshing.has(token))} onClick={() => refresh(refreshTargets)}>{t('Синхронизировать')}</Button>
             <Button variant="primary" disabled={isBusy} onClick={addHosts}>{t('Выбрать в Vault')}</Button>
@@ -473,7 +476,8 @@ export function Workbench({ context }: { context: PluginContext }) {
         </SectionHeader>
         {hosts.length ? <>
           <Actions>
-            <Input placeholder={t('Поиск по имени, IP и ОС')} value={filter} onChange={(value) => setFilter(value)} layout={{ minWidth: 105, ariaLabel: t('Поиск серверов') }} />
+            <Input placeholder={t('Поиск по имени, IP и ОС')} value={filter} onChange={setFilter}
+              layout={{ width: 190, ariaLabel: t('Поиск серверов') }} />
             <Select value={state} onChange={setState} layout={{ ariaLabel: t('Состояние firewall'), minWidth: 140 }} options={[
               { value: '', label: t('Все состояния') }, { value: 'active', label: t('Активен') },
               { value: 'inactive', label: t('Неактивен') }, { value: 'errors', label: t('Ошибки') },
@@ -498,7 +502,7 @@ export function Workbench({ context }: { context: PluginContext }) {
       </Stack>}
       {mode === 'server' && selectedHost && <Activity mode={activePanel ? 'hidden' : 'visible'}>
         <Stack direction="col" gap={8}>
-        <Button variant="ghost" onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('← Все серверы')}</Button>
+        <LinkButton onClick={() => { setAddMenu(undefined); setMode('fleet'); }}>{t('← Все серверы')}</LinkButton>
         <Server key={selectedHost.token} host={selectedHost} snapshot={snapshots[selectedHost.token]}
           failure={errors[selectedHost.token]} busy={isBusy} backups={backups.filter(({ host }) => host === hostIdentity(selectedHost))}
           selectedHostCount={chosen.length}
@@ -522,13 +526,12 @@ export function Workbench({ context }: { context: PluginContext }) {
       {!activePanel && mode === 'history' && <Stack direction="col" gap={10}>
         <SectionHeader><Text variant="h2" layout={{ role: "heading", headingLevel: 2 }}>{t('История операций')}</Text></SectionHeader>
         <DataTable columns={[2, 2, 5]} headers={[t('Время'), t('Сервер'), t('Результат')]}>
-          {history.slice(historyPage * historyPageSize, (historyPage + 1) * historyPageSize).map((entry, i) =>
+          {history.map((entry, i) =>
             <TableRow key={i}><Cell>{time(entry.at, language)}</Cell><Cell>{entry.host}</Cell><Cell>{message(entry.message)}</Cell></TableRow>)}
           {!history.length && <TableRow><Cell>{t('Операций пока нет')}</Cell></TableRow>}
         </DataTable>
-        <Pager count={history.length} page={historyPage} setPage={setHistoryPage} size={historyPageSize} />
       </Stack>}
       </Stack>
-    </ScrollArea>
+    </ScrollPane>
   </Stack>;
 }

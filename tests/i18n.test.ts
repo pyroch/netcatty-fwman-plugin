@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { languageFor, localizeMessage, translate } from '../src/ui/i18n';
+import { time } from '../src/ui/parts';
 
 test('FWMan uses Russian for Russian locales and English as the fallback', () => {
   assert.equal(languageFor('ru-RU'), 'ru');
@@ -25,4 +26,9 @@ test('English diagnostics retain SSH endpoints and rule identifiers', () => {
     'Запись заблокирована. активен ufw. не удалось проверить iptables (Нет проверенного снимка iptables.).'),
     'Writes are blocked. ufw is active. Could not check iptables (No verified iptables snapshot).');
   assert.equal(localizeMessage('en', 'nft: Operation not permitted'), 'nft: Operation not permitted');
+});
+
+test('Russian timestamps keep the previous day-first date and 24-hour time', () => {
+  const date = new Date(2026, 11, 28, 20, 18, 59);
+  assert.equal(time(date.getTime(), 'ru'), '28.12.2026, 20:18:59');
 });

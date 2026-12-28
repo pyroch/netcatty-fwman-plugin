@@ -13,11 +13,9 @@ test('GPUI renders the Vault workflow and accepts native filter and rule editor 
     `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
   );
   const nodes = new Map<string, SemanticNode>();
-  const parents = new Map<string, string>();
   const children = new Map<string, string[]>([['~', []]]);
   function insert(node: SemanticNode, parent: string, index: number) {
     nodes.set(node.id, node);
-    parents.set(node.id, parent);
     children.get(parent)!.splice(index, 0, node.id);
     children.set(node.id, []);
     if ('children' in node) node.children?.forEach((child, index) => insert(child, node.id, index));
@@ -25,7 +23,6 @@ test('GPUI renders the Vault workflow and accepts native filter and rule editor 
   function remove(id: string) {
     for (const child of children.get(id) ?? []) remove(child);
     children.delete(id);
-    parents.delete(id);
     nodes.delete(id);
   }
   let receive = (_message: unknown) => {};
@@ -67,17 +64,25 @@ test('GPUI renders the Vault workflow and accepts native filter and rule editor 
   } as unknown as PluginContext;
   const instanceId = 'fwman-test';
   const send = (event: HostDrawnViewEvent) => receive({ kind: 'host-ui.event', instanceId, event });
+  const textOf = (id: string): string => {
+    const node = nodes.get(id);
+    return node?.kind === 'text' ? node.text : (children.get(id) ?? []).map(textOf).join('');
+  };
   const find = (kind: SemanticNode['kind'], label: string) => {
     const node = [...nodes.values()].find((node) => {
       if (node.kind !== kind || node.kind === 'text') return false;
       const layout = node.props.layout as { ariaLabel?: string } | undefined;
-      return layout?.ariaLabel === label || [...nodes.values()].some((child) =>
-        parents.get(child.id) === node.id && child.kind === 'text' && child.text === label);
+      return layout?.ariaLabel === label || textOf(node.id) === label;
     });
     assert.ok(node, `${kind} ${label} is rendered`);
     return node.id;
   };
   const click = (label: string) => send({ type: 'click', nodeId: find('Button', label) });
+  function layoutOf(id: string) {
+    const node = nodes.get(id);
+    assert.ok(node && node.kind !== 'text');
+    return node.props.layout;
+  }
   const settle = async () => {
     for (let turn = 0; turn < 3; turn++) await new Promise<void>((resolve) => setImmediate(resolve));
   };
@@ -90,6 +95,8 @@ test('GPUI renders the Vault workflow and accepts native filter and rule editor 
     await settle();
     assert.deepEqual(saved.get('hosts-v1'), [hostBindingToken]);
     const filter = find('Input', 'Find servers');
+    assert.equal((layoutOf(filter) as { width: number }).width, 190);
+    assert.equal((layoutOf(find('Button', 'Test server')) as { alignSelf: string }).alignSelf, 'start');
     send({ type: 'input', nodeId: filter, value: 'absent' });
     assert.ok([...nodes.values()].some((node) => node.kind === 'text' && node.text === 'No servers found.'));
     send({ type: 'input', nodeId: filter, value: '' });
@@ -100,6 +107,11 @@ test('GPUI renders the Vault workflow and accepts native filter and rule editor 
     send({ type: 'input', nodeId: find('Input', 'Destination ports'), value: '443' });
     const ports = nodes.get(find('Input', 'Destination ports'));
     assert.equal(ports?.kind !== 'text' && ports?.props.value, '443');
+    click('Cancel');
+    click('Test server');
+    await settle();
+    const back = find('Button', '← All servers');
+    assert.equal((layoutOf(back) as { alignSelf: string }).alignSelf, 'start');
   } finally {
     receive({ kind: 'host-ui.close', instanceId });
     subscriptions.forEach((subscription) => subscription.dispose());
