@@ -98,7 +98,13 @@ test('GPUI renders the Vault workflow and accepts native filter and rule editor 
     await settle();
     assert.deepEqual(saved.get('hosts-v1'), [hostBindingToken]);
     const filter = find('Input', 'Find servers');
-    assert.equal((layoutOf(filter) as { width: number }).width, 190);
+    const search = layoutOf(filter) as { width: number; height: number; radiusPx: number };
+    assert.equal(search.width, 190);
+    assert.equal(search.height, 32);
+    assert.equal(search.radiusPx, 6);
+    const status = layoutOf(find('Select', 'Firewall status')) as { height: number; borderRgba: number };
+    assert.equal(status.height, 32);
+    assert.equal(status.borderRgba, 0x85858545);
     assert.equal((layoutOf(find('Button', 'Test server')) as { alignSelf: string }).alignSelf, 'start');
     send({ type: 'input', nodeId: filter, value: 'absent' });
     assert.ok([...nodes.values()].some((node) => node.kind === 'text' && node.text === 'No servers found.'));

@@ -18,6 +18,7 @@ import { Cell, DataTable, FleetTable, Notice, TableRow, fwmanRuleCount, hostName
 type Editor = { targets: Host[]; draft: Draft; dropOthers: boolean; original?: Rule; docker?: boolean };
 type CopyDraft = { source: Host; targets: Host[]; rules: Rule[]; selected: Set<string> };
 const maxBatch = 12;
+const fleetFilterFrame = { height: 32, radiusPx: 6, surface: 'subtle', border: 'all', borderRgba: 0x85858545, tabIndex: 0 } as const;
 
 export function Workbench({ context }: { context: PluginContext }) {
   const { t, message, language } = useTranslation();
@@ -477,8 +478,8 @@ export function Workbench({ context }: { context: PluginContext }) {
         {hosts.length ? <>
           <Actions>
             <Input placeholder={t('Поиск по имени, IP и ОС')} value={filter} onChange={setFilter}
-              layout={{ width: 190, ariaLabel: t('Поиск серверов') }} />
-            <Select value={state} onChange={setState} layout={{ ariaLabel: t('Состояние firewall'), minWidth: 140 }} options={[
+              layout={{ ...fleetFilterFrame, width: 190, px: 8, ariaLabel: t('Поиск серверов') }} />
+            <Select value={state} onChange={setState} layout={{ ...fleetFilterFrame, width: 140, ariaLabel: t('Состояние firewall') }} options={[
               { value: '', label: t('Все состояния') }, { value: 'active', label: t('Активен') },
               { value: 'inactive', label: t('Неактивен') }, { value: 'errors', label: t('Ошибки') },
             ]} />

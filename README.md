@@ -4,10 +4,10 @@ An agentless firewall workbench for Linux hosts saved in [Netcatty](https://gith
 
 ## Install in Netcatty
 
-FWMan 0.2.2 targets Netcatty 2.x (including 2.0.1-rc.3) with plugin API `>=0.2.0 <0.3.0`. FWMan 0.1.73 is the release for Netcatty 1.2.4.
+FWMan 0.2.3 targets Netcatty 2.x (including 2.0.1-rc.3) with plugin API `>=0.2.0 <0.3.0`. FWMan 0.1.73 is the release for Netcatty 1.2.4.
 
 1. [Build the package from source](#build-test-and-package).
-2. In Netcatty, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.2.2.ncpkg`.
+2. In Netcatty, open **Settings → Plugins → Browse → Import .ncpkg** and select `dist/fwman-0.2.3.ncpkg`.
 3. Review the requested permissions and enable **FWMan**.
 4. Open **Vault → Extensions → Firewall**, click **Select from Vault**, and pick your saved Linux SSH hosts. For a new host, establish trust in its SSH host key through a regular Vault connection first.
 
@@ -80,7 +80,7 @@ npm test
 npm run pack
 ```
 
-`npm run pack` type-checks and builds the plugin bundle, checks the manifest against Netcatty 2.0.1-rc.3 and plugin API 0.2.0, and validates the resulting archive. It writes `dist/fwman-0.2.2.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
+`npm run pack` type-checks and builds the plugin bundle, checks the manifest against Netcatty 2.0.1-rc.3 and plugin API 0.2.0, and validates the resulting archive. It writes `dist/fwman-0.2.3.ncpkg` and `dist/SHA256SUMS`. The lockfile pins dependencies, including the Netcatty contract, SDK, and CLI archives in `vendor/`.
 
 ### GitHub Actions
 
